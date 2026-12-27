@@ -1,0 +1,978 @@
+/**
+ * ResumeCraft Pro — Smart Client-Side Old-Resume Auto-Fill Parser
+ * ------------------------------------------------------------------
+ * Supports .PDF (PDF.js), .DOCX (Mammoth.js), .TXT, and Pasted Text.
+ * Implements strict ATS rules:
+ *  - Prevents wrapped lowercase words (e.g. "languages.") from triggering section headers
+ *  - Parenthesis-aware inline parsing inside ADDITIONAL INFORMATION
+ *  - Strict spoken-language validation (blocks programming languages, shifts, availability)
+ *  - Multi-format date extraction (2022-2026, 06/2025-08/2025, Jan 2022 – Present)
+ *  - Computes unfilled fields/sections for amber highlighting & summary banner
+ */
+(function (global) {
+  'use strict';
+
+  global.RC = global.RC || {};
+
+  // Comprehensive spoken/world languages whitelist (lowercase)
+  const SPOKEN_LANGUAGES = new Set([
+    'english', 'hindi', 'bengali', 'bangla', 'marathi', 'tamil', 'telugu',
+    'kannada', 'malayalam', 'gujarati', 'punjabi', 'urdu', 'odia', 'oriya',
+    'assamese', 'sanskrit', 'nepali', 'konkani', 'sindhi', 'kashmiri',
+    'maithili', 'dogri', 'santali', 'manipuri', 'bhojpuri', 'rajasthani',
+    'tulu', 'haryanvi', 'french', 'german', 'spanish', 'italian', 'portuguese',
+    'mandarin', 'chinese', 'cantonese', 'japanese', 'korean', 'arabic',
+    'russian', 'dutch', 'polish', 'turkish', 'persian', 'farsi', 'swahili',
+    'thai', 'vietnamese', 'indonesian', 'malay', 'hebrew', 'greek', 'czech',
+    'swedish', 'norwegian', 'danish', 'finnish', 'hungarian', 'romanian',
+    'ukrainian', 'filipino', 'tagalog', 'burmese', 'sinhala', 'pashto', 'tibetan'
+  ]);
+
+  const NON_LANGUAGE_TERMS = /\b(shift|shifts|rotational|night|day|morning|evening|weekend|immediate|join|joining|notice|period|availability|available|relocate|relocation|willing|flexible|remote|hybrid|onsite|office|travel|salary|ctc|expected|current|gender|male|female|marital|married|single|unmarried|nationality|indian|passport|visa|license|driving|dob|birth|python|java|javascript|typescript|react|angular|vue|node|html|css|sql|c\+\+|csharp|ruby|php|swift|kotlin|golang|rust|scala|perl|bash|shell|powershell|r\s+programming|matlab|json|xml|yaml|excel|word|powerpoint|voice|chat|email|support|customer|bpo|full[- ]time|part[- ]time|contract|internship|hours)\b/i;
+
+  // Section header definitions (strict matching only)
+  const HEADER_MAP = [
+    { key: 'summary', re: /^(?:professional\s+summary|executive\s+summary|career\s+summary|profile\s+summary|career\s+objective|objective|summary|profile|about\s+me|professional\s+profile|clinical\s+summary|academic\s+profile|growth\s+summary)$/i },
+    { key: 'skills', re: /^(?:technical\s+skills|core\s+skills|key\s+skills|skills\s*(?:&|and)\s*competencies|core\s+competencies|competencies|areas\s+of\s+expertise|skills|tech\s+stack|tools\s*(?:&|and)\s*technologies|technologies|clinical\s+skills|technical\s+proficiencies|proficiencies|skills\s+summary)$/i },
+    { key: 'experience', re: /^(?:work\s+experience|professional\s+experience|employment\s+history|employment|career\s+history|career\s+experience|experience|relevant\s+experience|internships?\s*(?:&|and)\s*experience|internships?|clinical\s+experience(?:\s*(?:&|and)\s*rotations)?|teaching\s+(?:experience|positions)|engineering\s+experience)$/i },
+    { key: 'education', re: /^(?:education|academic\s+qualifications?|academic\s+background|educational\s+qualifications?|academics|qualifications?|medical\s+education(?:\s*(?:&|and)\s*training)?)$/i },
+    { key: 'projects', re: /^(?:key\s+projects|academic\s*(?:&|and)\s*personal\s+projects|personal\s+projects|projects|selected\s+projects|notable\s+projects|research\s+projects|publications\s*(?:&|and)\s*research|campaigns\s*(?:&|and)\s*case\s+studies|industrial\s+projects|case\s+studies)$/i },
+    { key: 'certifications', re: /^(?:certifications?\s*(?:&|and)\s*licenses?|licenses?\s*(?:&|and)\s*certifications?|certifications?|certificates?|courses?\s*(?:&|and)\s*certifications?|professional\s+certifications?|medical\s+licenses?|awards?\s*(?:&|and)\s*certifications?|certifications?\s*(?:&|and)\s*courses?|training\s*(?:&|and)\s*certifications?)$/i },
+    { key: 'languages', re: /^(?:languages?\s+known|spoken\s+languages?|languages?\s+spoken|languages?)$/i },
+    { key: 'additional', re: /^(?:additional\s+information|additional\s+details|other\s+information|miscellaneous|personal\s+details)$/i }
+  ];
+
+  // Distinct multi-page ATS custom sections (kept as their own titled sections!)
+  const CUSTOM_HEADER_RE = /^(?:awards?\s*(?:&|and)\s*honors?|honors?\s*(?:&|and)\s*awards?|awards?|achievements?(?:\s*(?:&|and)\s*awards?)?|publications?(?:\s*(?:&|and)\s*papers?)?|research\s+interests?|patents?|conferences?(?:\s*(?:&|and)\s*workshops?)?|seminars?(?:\s*(?:&|and)\s*workshops?)?|workshops?(?:\s*(?:&|and)\s*training)?|training(?:\s*(?:&|and)\s*workshops?)?|volunteer(?:\s+work|\s+experience)?|community\s+involvement|leadership(?:\s+experience|\s*(?:&|and)\s*activities)?|extra[- ]?curricular(?:\s+activities)?|co[- ]?curricular(?:\s+activities)?|activities\s*(?:&|and)\s*achievements?|open\s+source(?:\s+contributions?)?|professional\s+memberships?|memberships?|affiliations?|references?|declaration|interests?\s*(?:&|and)\s*hobbies|hobbies\s*(?:&|and)\s*interests?|hobbies|interests?|strengths?|key\s+achievements?|notable\s+achievements?|speaking\s*(?:&|and)\s*talks?|positions\s+of\s+responsibility)$/i;
+
+  // Unified date range matcher:
+  // Supports: 2022-2026 | 2022 – 2026 | 06/2025-08/2025 | Jan 2022 – Present | May 2021 to Dec 2023 | 2023 – Current
+  const MONTH = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)';
+  const DATE_TOKEN = '(?:' + MONTH + '\\.?\\s+\\d{4}|\\d{1,2}\\/\\d{4}|\\d{1,2}-\\d{4}|\\d{4})';
+  const END_TOKEN = '(?:' + DATE_TOKEN + '|Present|Current|Now|Ongoing|Till\\s+Date|To\\s+Date)';
+  const DATE_RANGE_RE = new RegExp('(' + DATE_TOKEN + '\\s*(?:[-–—]|\\bto\\b)\\s*' + END_TOKEN + ')', 'i');
+  const SINGLE_YEAR_RE = /\b(19\d{2}|20\d{2})\b/;
+
+  // ---------- File Extraction ----------
+
+  async function extractTextFromPDF(file) {
+    if (!global.pdfjsLib) {
+      throw new Error('PDF.js library failed to load. Please check your internet connection or paste text manually.');
+    }
+    global.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await global.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const pages = [];
+
+    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+      const page = await pdf.getPage(pageNum);
+      const content = await page.getTextContent();
+      const items = content.items || [];
+
+      // Group text items into visual lines by Y position
+      const linesMap = [];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        const str = String(it.str || '');
+        if (!str.trim()) continue;
+        const y = Math.round((it.transform && it.transform[5]) ? it.transform[5] : 0);
+        const x = (it.transform && it.transform[4]) ? it.transform[4] : 0;
+        let line = linesMap.find(function (l) { return Math.abs(l.y - y) <= 3; });
+        if (!line) {
+          line = { y: y, parts: [] };
+          linesMap.push(line);
+        }
+        line.parts.push({ x: x, text: str });
+      }
+      linesMap.sort(function (a, b) { return b.y - a.y; });
+      const pageLines = linesMap.map(function (l) {
+        l.parts.sort(function (a, b) { return a.x - b.x; });
+        return l.parts.map(function (p) { return p.text; }).join(' ').replace(/\s+/g, ' ').trim();
+      });
+      pages.push(pageLines.join('\n'));
+    }
+    return pages.join('\n\n---PAGE_BREAK---\n\n');
+  }
+
+  async function extractTextFromDOCX(file) {
+    if (!global.mammoth) {
+      throw new Error('Mammoth.js library failed to load. Please check your internet connection or paste text manually.');
+    }
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await global.mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+    return result.value || '';
+  }
+
+  function extractTextFromTXT(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function (e) { resolve(String(e.target.result || '')); };
+      reader.onerror = function () { reject(new Error('Could not read text file.')); };
+      reader.readAsText(file);
+    });
+  }
+
+  async function extractTextFromFile(file) {
+    const name = String(file.name || '').toLowerCase();
+    if (name.endsWith('.pdf') || file.type === 'application/pdf') {
+      return extractTextFromPDF(file);
+    }
+    if (name.endsWith('.docx') || file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+      return extractTextFromDOCX(file);
+    }
+    if (name.endsWith('.txt') || file.type === 'text/plain') {
+      return extractTextFromTXT(file);
+    }
+    throw new Error('Unsupported file format. Please upload .PDF, .DOCX, or .TXT (or use Paste Resume Text).');
+  }
+
+  // ---------- Strict ATS Header Detection ----------
+
+  function detectSectionHeader(rawLine) {
+    if (!rawLine) return null;
+    const trimmed = rawLine.trim();
+    if (!trimmed) return null;
+
+    // Reject bullet lines immediately
+    if (/^[•●▪▸►\-*–—]\s*/.test(trimmed)) return null;
+    // Reject long lines (likely sentences)
+    if (trimmed.length > 52) return null;
+    // Reject lines ending in period (e.g. wrapped "languages." at end of bullet!)
+    if (/\.\s*$/.test(trimmed)) return null;
+    // Reject lines ending with comma/semicolon
+    if (/[,;]\s*$/.test(trimmed)) return null;
+    // Reject lines that start with a lowercase letter (prevents wrapped words from triggering headers!)
+    if (/^[a-z]/.test(trimmed)) return null;
+    // Reject lines containing digits/dates
+    if (/\d/.test(trimmed)) return null;
+    // Reject lines containing inline content after a colon (e.g. "Languages: English, Hindi")
+    if (/^[A-Za-z &/]+:\s*\S+/.test(trimmed)) return null;
+
+    // Strip optional trailing colon & decorative symbols
+    const cleaned = trimmed
+      .replace(/[:|]+$/, '')
+      .replace(/^[\s_=—–\-~#]+|[\s_=—–\-~#]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!cleaned || cleaned.length < 3) return null;
+    if (/^[a-z]/.test(cleaned)) return null;
+
+    // Must be ALL CAPS or Title Case (every major word starts uppercase)
+    const isAllCaps = cleaned === cleaned.toUpperCase() && /[A-Z]/.test(cleaned);
+    const words = cleaned.split(/\s+/);
+    const minorWords = new Set(['of', 'and', 'in', 'to', 'for', 'the', 'me', '&']);
+    const isTitleCase = words.every(function (w) {
+      if (minorWords.has(w.toLowerCase())) return true;
+      return /^[A-Z]/.test(w);
+    });
+    if (!isAllCaps && !isTitleCase) return null;
+
+    for (let i = 0; i < HEADER_MAP.length; i++) {
+      if (HEADER_MAP[i].re.test(cleaned)) {
+        return { key: HEADER_MAP[i].key, label: cleaned, isCustom: false };
+      }
+    }
+    if (CUSTOM_HEADER_RE.test(cleaned)) {
+      const titleLabel = cleaned === cleaned.toUpperCase()
+        ? cleaned.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); })
+        : cleaned;
+      return { key: 'custom:' + titleLabel.toLowerCase(), label: titleLabel, isCustom: true };
+    }
+    return null;
+  }
+
+  // ---------- Spoken Language Validation ----------
+
+  function normalizeProficiency(rawNote) {
+    if (!rawNote) return 'Professional';
+    const s = String(rawNote).toLowerCase();
+    if (/native|mother\s*tongue|bilingual|first\s+language/.test(s)) return 'Native';
+    if (/fluent|c2|c1|advanced|proficient|voice|full/.test(s)) return 'Fluent';
+    if (/professional|working|upper|b2/.test(s)) return 'Professional';
+    if (/intermediate|conversational|moderate|b1/.test(s)) return 'Intermediate';
+    if (/basic|elementary|beginner|a1|a2|read\s+only/.test(s)) return 'Basic';
+    return 'Professional';
+  }
+
+  function parseLanguagesFromText(text) {
+    const u = global.RC.utils;
+    const result = [];
+    const seen = new Set();
+    if (!text) return result;
+
+    // Split on newlines first, then parenthesis-aware commas/semicolons/pipes
+    const rawLines = String(text).split(/\r?\n/);
+    const tokens = [];
+    rawLines.forEach(function (line) {
+      const cleaned = line
+        .replace(/^[•●▪▸►\-*–—]\s*/, '')
+        .replace(/^(?:spoken\s+)?languages?(?:\s+known)?\s*[:\-–]\s*/i, '')
+        .trim();
+      if (!cleaned) return;
+      // Split by | first if used as separator outside parens
+      const pipeParts = cleaned.split(/\s*\|\s*/);
+      pipeParts.forEach(function (pp) {
+        u.splitRespectingParens(pp, ',').forEach(function (tok) {
+          if (tok.trim()) tokens.push(tok.trim());
+        });
+      });
+    });
+
+    tokens.forEach(function (tok) {
+      // Extract parenthetical note if present e.g. "English (Fluent - Voice, Chat & Email)"
+      const parenMatch = tok.match(/^([^(–\-:]+?)\s*(?:\(([^)]+)\)|[-–:]\s*(.+))?$/);
+      if (!parenMatch) return;
+      const candidateName = (parenMatch[1] || '').trim().replace(/[.;,]+$/, '');
+      const rawLevel = (parenMatch[2] || parenMatch[3] || '').trim();
+      if (!candidateName) return;
+
+      const lower = candidateName.toLowerCase();
+      // Reject non-language noise in candidate name
+      if (NON_LANGUAGE_TERMS.test(lower)) return;
+      // Candidate must be 1–2 words and match our spoken language whitelist
+      const nameWords = lower.split(/\s+/);
+      if (nameWords.length > 2) return;
+      const matched = nameWords.find(function (w) { return SPOKEN_LANGUAGES.has(w); });
+      if (!matched) return;
+
+      const canonical = matched.charAt(0).toUpperCase() + matched.slice(1);
+      if (seen.has(canonical.toLowerCase())) return;
+      seen.add(canonical.toLowerCase());
+
+      // Check rawLevel carefully: allow "(Fluent - Voice, Chat & Email)" because candidate name is valid spoken language
+      result.push({
+        id: u.uid('lang'),
+        name: canonical,
+        level: normalizeProficiency(rawLevel)
+      });
+    });
+
+    return result;
+  }
+
+  // ---------- Certifications Parsing (Parenthesis-Aware) ----------
+
+  function parseCertificationsFromInline(text) {
+    const u = global.RC.utils;
+    const items = u.splitRespectingParens(text, ',');
+    return items.map(function (raw) {
+      const s = raw.trim().replace(/^[•●▪▸►\-*]\s*/, '').replace(/[.;]+$/, '');
+      if (!s || s.length < 3) return null;
+      let name = s;
+      let issuer = '';
+      let year = '';
+      let note = '';
+
+      // Pattern: Cert Name (Issuer, 2026) or Cert Name (Issuer - 2025)
+      const pMatch = s.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+      if (pMatch) {
+        name = pMatch[1].trim();
+        const inside = pMatch[2].trim();
+        const yrMatch = inside.match(SINGLE_YEAR_RE);
+        if (yrMatch) {
+          year = yrMatch[1];
+          issuer = inside.replace(yrMatch[1], '').replace(/[,–—\-|]+/g, ' ').replace(/\s+/g, ' ').trim();
+        } else {
+          issuer = inside;
+        }
+      } else {
+        const yrMatch = s.match(SINGLE_YEAR_RE);
+        if (yrMatch) year = yrMatch[1];
+        const parts = s.split(/\s+[–—\-|]\s+/);
+        if (parts.length >= 2) {
+          name = parts[0].trim();
+          issuer = parts.slice(1).join(' - ').replace(year, '').replace(/[,–—\-|\s]+$/, '').trim();
+        }
+      }
+
+      // Clean leftover trailing dashes/commas
+      name = name.replace(/[,–—\-|]+$/, '').trim();
+      issuer = issuer.replace(/^[,–—\-|]+|[,–—\-|]+$/g, '').trim();
+
+      if (!name || name.length < 2) return null;
+      return {
+        id: u.uid('cert'),
+        name: name,
+        issuer: issuer,
+        year: year,
+        credential: '',
+        note: note
+      };
+    }).filter(Boolean);
+  }
+
+  function parseCertificationsBlock(lines) {
+    const out = [];
+    const joined = lines.join('\n');
+    const cleanLines = lines.map(function (l) {
+      return l.replace(/^[•●▪▸►\-*]\s*/, '').replace(/^certifications?\s*[:\-–]\s*/i, '').trim();
+    }).filter(Boolean);
+
+    if (cleanLines.length === 1 && cleanLines[0].indexOf(',') !== -1) {
+      return parseCertificationsFromInline(cleanLines[0]);
+    }
+    cleanLines.forEach(function (line) {
+      // If a single line contains multiple certs separated by commas outside parens
+      const split = global.RC.utils.splitRespectingParens(line, ',');
+      if (split.length > 1 && split.every(function (p) { return p.length > 8; })) {
+        parseCertificationsFromInline(line).forEach(function (c) { out.push(c); });
+      } else {
+        parseCertificationsFromInline(line).forEach(function (c) { out.push(c); });
+      }
+    });
+    if (!out.length && joined.trim()) {
+      return parseCertificationsFromInline(joined);
+    }
+    return out;
+  }
+
+  // ---------- Skills Flattening + Categorized Extraction ----------
+
+  function parseSkillsWithGroups(lines) {
+    const u = global.RC.utils;
+    const flat = [];
+    const seenFlat = new Set();
+    const groups = [];
+    const groupMap = {};
+
+    lines.forEach(function (rawLine) {
+      const cleanedLine = rawLine.replace(/^[•●▪▸►\-*]\s*/, '').trim();
+      if (!cleanedLine) return;
+
+      // Support categorized lines like "Frontend: React, JS | Backend: Node, Python"
+      const segments = cleanedLine.split(/\s*\|\s*/);
+      segments.forEach(function (seg) {
+        const catMatch = seg.match(/^([A-Za-z][A-Za-z\s&/+()-]{1,28}):\s*(.+)$/);
+        const catName = catMatch ? catMatch[1].trim() : '';
+        const valuePart = catMatch ? catMatch[2].trim() : seg.trim();
+        if (!valuePart) return;
+
+        const pieces = u.splitRespectingParens(valuePart, ',');
+        const cleanedItems = [];
+        pieces.forEach(function (piece) {
+          const sk = piece.trim().replace(/^[•\-*]\s*/, '').replace(/\.$/, '').trim();
+          if (!sk || sk.length < 2 || sk.length > 48) return;
+          cleanedItems.push(sk);
+          const fKey = sk.toLowerCase();
+          if (!seenFlat.has(fKey)) {
+            seenFlat.add(fKey);
+            flat.push(sk);
+          }
+        });
+
+        if (catName && cleanedItems.length) {
+          const gKey = catName.toLowerCase();
+          if (!groupMap[gKey]) {
+            groupMap[gKey] = { id: u.uid('sg'), category: catName, items: [] };
+            groups.push(groupMap[gKey]);
+          }
+          const existing = new Set(groupMap[gKey].items.map(function (x) { return x.toLowerCase(); }));
+          cleanedItems.forEach(function (sk) {
+            if (!existing.has(sk.toLowerCase())) {
+              groupMap[gKey].items.push(sk);
+              existing.add(sk.toLowerCase());
+            }
+          });
+        }
+      });
+    });
+
+    return {
+      skills: flat.slice(0, 48),
+      skillGroups: groups,
+      skillMode: groups.length > 0 ? 'grouped' : 'flat'
+    };
+  }
+
+  function parseSkillsBlock(lines) {
+    return parseSkillsWithGroups(lines).skills;
+  }
+
+  // ---------- Contact / Header Parsing ----------
+
+  function parsePersonal(headerLines, fullText) {
+    const p = {
+      fullName: '',
+      jobTitle: '',
+      email: '',
+      phone: '',
+      location: '',
+      linkedin: '',
+      github: '',
+      portfolio: ''
+    };
+
+    const searchScope = headerLines.join('\n') + '\n' + fullText.slice(0, 600);
+
+    const emailMatch = searchScope.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+    if (emailMatch) p.email = emailMatch[0];
+
+    const phoneMatch = searchScope.match(/(?:\+?\d{1,3}[\s\-.]?)?(?:\(?\d{3,5}\)?[\s\-.]?)?\d{3,5}[\s\-.]?\d{4,5}/);
+    if (phoneMatch && phoneMatch[0].replace(/\D/g, '').length >= 10 && phoneMatch[0].replace(/\D/g, '').length <= 13) {
+      p.phone = phoneMatch[0].trim();
+    }
+
+    const liMatch = searchScope.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9\-_%]+/i);
+    if (liMatch) p.linkedin = liMatch[0];
+
+    const ghMatch = searchScope.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9\-_]+/i);
+    if (ghMatch) p.github = ghMatch[0];
+
+    const portMatches = searchScope.match(/(?:https?:\/\/)?[a-zA-Z0-9\-]+\.(?:dev|io|me|app|design|xyz|tech|portfolio|com|in)(?:\/[^\s|,)]*)?/gi) || [];
+    for (let i = 0; i < portMatches.length; i++) {
+      const m = portMatches[i];
+      if (/linkedin\.com|github\.com|gmail\.com|yahoo\.com|outlook\.com|hotmail\.com|icloud\.com|email/i.test(m)) continue;
+      if (p.email && p.email.indexOf(m) !== -1) continue;
+      p.portfolio = m;
+      break;
+    }
+
+    // Extract Name (first clean short line without contact tokens)
+    const cleanHeaderLines = headerLines.map(function (l) { return l.trim(); }).filter(Boolean);
+    for (let i = 0; i < Math.min(cleanHeaderLines.length, 4); i++) {
+      const line = cleanHeaderLines[i];
+      if (line.indexOf('@') !== -1 || /linkedin|github|\+?\d{7,}/i.test(line)) continue;
+      if (line.split(/\s+/).length >= 2 && line.split(/\s+/).length <= 4 && /^[A-Za-z.\s'-]+$/.test(line) && line.length <= 42) {
+        p.fullName = line.replace(/\b[A-Z]{2,}\b/g, function (w) {
+          return w.charAt(0) + w.slice(1).toLowerCase();
+        });
+        // Check next line for job title
+        if (i + 1 < cleanHeaderLines.length) {
+          const next = cleanHeaderLines[i + 1];
+          if (next && next.indexOf('@') === -1 && !/linkedin|github|\d{5,}/i.test(next) && next.length <= 68 && !/[,|].*,/.test(next)) {
+            p.jobTitle = next.replace(/^title\s*:\s*/i, '').trim();
+          }
+        }
+        break;
+      }
+    }
+
+    // Location heuristic (City, State or City, Country)
+    for (let i = 0; i < cleanHeaderLines.length; i++) {
+      const line = cleanHeaderLines[i];
+      const parts = line.split(/[|•·]/).map(function (s) { return s.trim(); });
+      for (let j = 0; j < parts.length; j++) {
+        const seg = parts[j];
+        if (!seg || seg.indexOf('@') !== -1 || /linkedin|github|http|\.com|\.dev|\.in/i.test(seg)) continue;
+        if (/\d{5,}/.test(seg)) continue;
+        if (/^[A-Za-z][A-Za-z\s.'-]+,\s*[A-Za-z][A-Za-z\s.'-]{1,24}$/.test(seg) && seg.length <= 45) {
+          p.location = seg;
+          break;
+        }
+      }
+      if (p.location) break;
+    }
+
+    return p;
+  }
+
+  // ---------- Experience Parsing ----------
+
+  function parseExperienceBlock(lines) {
+    const u = global.RC.utils;
+    const entries = [];
+    let current = null;
+
+    function pushCurrent() {
+      if (current && (current.title || current.company || current.bullets.length)) {
+        entries.push(current);
+      }
+      current = null;
+    }
+
+    lines.forEach(function (raw) {
+      const line = raw.trim();
+      if (!line) return;
+      const isBullet = /^[•●▪▸►\-*–—]\s+/.test(line);
+      const dateMatch = !isBullet ? line.match(DATE_RANGE_RE) : null;
+
+      if (dateMatch && line.length < 110) {
+        const dateText = dateMatch[1].trim();
+        const dateParts = dateText.split(/\s*(?:[-–—]|\bto\b)\s*/i);
+        const startDate = (dateParts[0] || '').trim();
+        const endDate = (dateParts[1] || '').trim();
+        const remainder = line.replace(dateMatch[0], '').replace(/[|•,–—\-]+$/g, '').replace(/^[|•,–—\-]+/g, '').trim();
+
+        // If current exists and has no date yet and remainder is empty, attach date to current
+        if (current && !current.startDate && !remainder) {
+          current.startDate = startDate;
+          current.endDate = endDate;
+          return;
+        }
+        // Start a new entry or enrich an empty title
+        if (current && current.bullets.length > 0) {
+          pushCurrent();
+        }
+        if (!current) {
+          current = { id: u.uid('exp'), title: '', company: '', location: '', startDate: startDate, endDate: endDate, bullets: [] };
+        } else {
+          current.startDate = startDate;
+          current.endDate = endDate;
+        }
+
+        if (remainder) {
+          const split = remainder.split(/\s*(?:\||–|—|\bat\b|,)\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
+          if (!current.title) current.title = split[0] || '';
+          if (!current.company && split[1]) current.company = split[1];
+          if (!current.location && split[2]) current.location = split[2];
+        }
+        return;
+      }
+
+      if (isBullet) {
+        const bulletText = line.replace(/^[•●▪▸►\-*–—]\s+/, '').trim();
+        if (!current) {
+          current = { id: u.uid('exp'), title: '', company: '', location: '', startDate: '', endDate: '', bullets: [] };
+        }
+        if (bulletText) current.bullets.push(bulletText);
+        return;
+      }
+
+      // Non-bullet line: either heading line for next role or company/wrapped bullet
+      if (!current) {
+        const split = line.split(/\s*(?:\||–|—)\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
+        current = {
+          id: u.uid('exp'),
+          title: split[0] || line,
+          company: split[1] || '',
+          location: split[2] || '',
+          startDate: '',
+          endDate: '',
+          bullets: []
+        };
+      } else if (!current.company && line.length <= 70 && !/\.$/.test(line)) {
+        const split = line.split(/\s*(?:\||–|—|,)\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
+        current.company = split[0] || line;
+        if (split[1] && !current.location) current.location = split[1];
+      } else if (current.bullets.length > 0 && (/^[a-z]/.test(line) || line.length < 100)) {
+        // Append wrapped continuation line to previous bullet
+        current.bullets[current.bullets.length - 1] += ' ' + line;
+      } else if (line.length <= 80 && !/\.$/.test(line)) {
+        pushCurrent();
+        const split = line.split(/\s*(?:\||–|—)\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
+        current = {
+          id: u.uid('exp'),
+          title: split[0] || line,
+          company: split[1] || '',
+          location: split[2] || '',
+          startDate: '',
+          endDate: '',
+          bullets: []
+        };
+      } else {
+        current.bullets.push(line);
+      }
+    });
+
+    pushCurrent();
+    return entries;
+  }
+
+  // ---------- Education Parsing ----------
+
+  function parseEducationBlock(lines) {
+    const u = global.RC.utils;
+    const entries = [];
+    let current = null;
+    const degreeRe = /\b(b\.?\s?tech|b\.?\s?e\.?|b\.?\s?sc|b\.?\s?com|b\.?\s?a\.?|bba|bca|m\.?\s?tech|m\.?\s?e\.?|m\.?\s?sc|m\.?\s?com|m\.?\s?a\.?|mba|mca|ph\.?\s?d|bachelor|master|diploma|chartered accountant|hsc|ssc|class\s+xii|class\s+x|12th|10th|higher\s+secondary)\b/i;
+
+    function pushCurrent() {
+      if (current && (current.degree || current.institution)) entries.push(current);
+      current = null;
+    }
+
+    lines.forEach(function (raw) {
+      const line = raw.replace(/^[•●▪▸►\-*]\s*/, '').trim();
+      if (!line) return;
+      const dateMatch = line.match(DATE_RANGE_RE) || line.match(/\b(19\d{2}|20\d{2})\b/);
+      const gradeMatch = line.match(/(?:cgpa|gpa|percentage|score|grade)[:\s]*[\d.]+\s*(?:\/\s*\d+|%)?|\b\d{1,2}\.\d{1,2}\s*\/\s*(?:4|10)\b|\b\d{2}(?:\.\d+)?%/i);
+
+      if (degreeRe.test(line)) {
+        if (current && (current.institution || current.dateRange)) pushCurrent();
+        const cleaned = line
+          .replace(DATE_RANGE_RE, '')
+          .replace(/[|•–—]+$/g, '')
+          .trim();
+        const parts = cleaned.split(/\s*(?:\||–|—)\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
+        current = {
+          id: u.uid('edu'),
+          degree: parts[0] || cleaned,
+          institution: parts[1] || '',
+          location: '',
+          dateRange: dateMatch ? dateMatch[0].trim() : '',
+          grade: gradeMatch ? gradeMatch[0].trim() : ''
+        };
+        return;
+      }
+
+      if (!current) {
+        current = {
+          id: u.uid('edu'),
+          degree: line,
+          institution: '',
+          location: '',
+          dateRange: dateMatch ? dateMatch[0].trim() : '',
+          grade: gradeMatch ? gradeMatch[0].trim() : ''
+        };
+      } else {
+        if (gradeMatch && !current.grade) current.grade = gradeMatch[0].trim();
+        if (dateMatch && !current.dateRange) current.dateRange = dateMatch[0].trim();
+        const left = line
+          .replace(DATE_RANGE_RE, '')
+          .replace(gradeMatch ? gradeMatch[0] : '', '')
+          .replace(/^[,|•–—\-\s]+|[,|•–—\-\s]+$/g, '')
+          .trim();
+        if (left && !current.institution) {
+          current.institution = left;
+        }
+      }
+    });
+
+    pushCurrent();
+    return entries;
+  }
+
+  // ---------- Projects Parsing ----------
+
+  function parseProjectsBlock(lines) {
+    const u = global.RC.utils;
+    const entries = [];
+    let current = null;
+
+    function pushCurrent() {
+      if (current && (current.title || current.description)) entries.push(current);
+      current = null;
+    }
+
+    lines.forEach(function (raw) {
+      const line = raw.trim();
+      if (!line) return;
+      const isBullet = /^[•●▪▸►\-*]\s+/.test(line);
+      const urlMatch = line.match(/(?:https?:\/\/)?(?:github\.com|[a-zA-Z0-9-]+\.[a-zA-Z]{2,})\/[^\s]+/i);
+
+      if (isBullet) {
+        const text = line.replace(/^[•●▪▸►\-*]\s+/, '').trim();
+        if (!current) {
+          current = { id: u.uid('prj'), title: '', tech: '', date: '', link: '', description: '' };
+        }
+        current.description = (current.description ? current.description + ' ' : '') + text;
+        if (urlMatch && !current.link) current.link = urlMatch[0];
+        return;
+      }
+
+      const dateMatch = line.match(DATE_RANGE_RE) || line.match(SINGLE_YEAR_RE);
+      // Treat short capitalized non-sentence line as new project header
+      const looksLikeHeading = line.length <= 92 && !/\.$/.test(line) && !/^[a-z]/.test(line);
+      if (looksLikeHeading && (!current || current.description)) {
+        pushCurrent();
+        let titlePart = line.replace(dateMatch ? dateMatch[0] : '', '').trim();
+        let tech = '';
+        const pipeSplit = titlePart.split(/\s*(?:\||–|—)\s*/);
+        if (pipeSplit.length >= 2) {
+          titlePart = pipeSplit[0].trim();
+          tech = pipeSplit.slice(1).join(', ').replace(/^[,\s|]+|[,\s|]+$/g, '').trim();
+        }
+        current = {
+          id: u.uid('prj'),
+          title: titlePart.replace(/[|:,–—\-]+$/, '').trim(),
+          tech: tech,
+          date: dateMatch ? dateMatch[0].trim() : '',
+          link: urlMatch ? urlMatch[0] : '',
+          description: ''
+        };
+      } else {
+        if (!current) current = { id: u.uid('prj'), title: '', tech: '', date: '', link: '', description: '' };
+        current.description = (current.description ? current.description + ' ' : '') + line;
+        if (urlMatch && !current.link) current.link = urlMatch[0];
+      }
+    });
+
+    pushCurrent();
+    return entries;
+  }
+
+  // ---------- Additional Information Inline Field Router ----------
+
+  function parseAdditionalBlock(lines, target) {
+    const u = global.RC.utils;
+    const leftoverItems = [];
+
+    lines.forEach(function (raw) {
+      const cleaned = raw.replace(/^[•●▪▸►\-*]\s*/, '').trim();
+      if (!cleaned) return;
+
+      // Check inline "Languages: English (Fluent - Voice, Chat & Email), Hindi (Native)"
+      const langInline = cleaned.match(/^(?:spoken\s+)?languages?(?:\s+known)?\s*[:\-–]\s*(.+)$/i);
+      if (langInline) {
+        const parsedLangs = parseLanguagesFromText(langInline[1]);
+        const existing = new Set(target.languages.map(function (l) { return l.name.toLowerCase(); }));
+        parsedLangs.forEach(function (l) {
+          if (!existing.has(l.name.toLowerCase())) {
+            target.languages.push(l);
+            existing.add(l.name.toLowerCase());
+          }
+        });
+        return;
+      }
+
+      // Check inline "Certifications: Cert Name (Issuer, 2026), Another Cert (Org, 2025)"
+      const certInline = cleaned.match(/^certifications?(?:\s*&\s*licenses?)?\s*[:\-–]\s*(.+)$/i);
+      if (certInline) {
+        const parsedCerts = parseCertificationsFromInline(certInline[1]);
+        const existingC = new Set(target.certifications.map(function (c) { return c.name.toLowerCase(); }));
+        parsedCerts.forEach(function (c) {
+          if (!existingC.has(c.name.toLowerCase())) {
+            target.certifications.push(c);
+            existingC.add(c.name.toLowerCase());
+          }
+        });
+        return;
+      }
+
+      // Check inline "Skills: ..."
+      const skillInline = cleaned.match(/^(?:technical\s+)?skills?\s*[:\-–]\s*(.+)$/i);
+      if (skillInline) {
+        const parsedSkills = parseSkillsBlock([skillInline[1]]);
+        const existingS = new Set(target.skills.map(function (s) { return s.toLowerCase(); }));
+        parsedSkills.forEach(function (s) {
+          if (!existingS.has(s.toLowerCase())) {
+            target.skills.push(s);
+            existingS.add(s.toLowerCase());
+          }
+        });
+        return;
+      }
+
+      leftoverItems.push(cleaned);
+    });
+
+    if (leftoverItems.length) {
+      target.customSections.push({
+        id: u.uid('cs'),
+        title: 'Additional Information',
+        visible: true,
+        items: leftoverItems
+      });
+    }
+  }
+
+  // ---------- Main Parse Orchestrator ----------
+
+  function isPageNoiseLine(line) {
+    const t = String(line || '').trim();
+    if (!t) return false;
+    if (t === '---PAGE_BREAK---') return true;
+    if (/^(?:page\s*)?\d+\s*(?:of|\/)\s*\d+$/i.test(t)) return true;
+    if (/^\d+\s*\|\s*page$/i.test(t)) return true;
+    if (/^[-–—]\s*\d{1,2}\s*[-–—]$/.test(t)) return true;
+    if (/^(?:continued\s+on\s+next\s+page|curriculum\s+vitae|resume)$/i.test(t)) return true;
+    return false;
+  }
+
+  function parseResumeText(rawText, currentDepartment) {
+    const text = String(rawText || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n')
+      .replace(/\f/g, '\n\n---PAGE_BREAK---\n\n')
+      .replace(/\u00a0/g, ' ');
+    const lines = text.split('\n');
+
+    const headerLines = [];
+    const buckets = {
+      summary: [],
+      skills: [],
+      experience: [],
+      education: [],
+      projects: [],
+      certifications: [],
+      languages: [],
+      additional: []
+    };
+    const customBuckets = {}; // key -> { title, lines }
+    const detectedOrder = [];
+    let pageBreakCount = 0;
+
+    let activeKey = null;
+    let firstPagePassed = false;
+    let candidateNameHint = '';
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      if (trimmed === '---PAGE_BREAK---') {
+        pageBreakCount++;
+        firstPagePassed = true;
+        continue;
+      }
+      if (isPageNoiseLine(trimmed)) continue;
+
+      // Skip repeated candidate name running header on pages 2-3
+      if (firstPagePassed && candidateNameHint && trimmed.toLowerCase() === candidateNameHint.toLowerCase()) {
+        continue;
+      }
+
+      const hdr = detectSectionHeader(line);
+      if (hdr) {
+        activeKey = hdr.key;
+        if (hdr.isCustom) {
+          if (!customBuckets[hdr.key]) {
+            customBuckets[hdr.key] = { title: hdr.label, lines: [] };
+          }
+        }
+        if (hdr.key !== 'additional' && detectedOrder.indexOf(hdr.key) === -1) {
+          detectedOrder.push(hdr.key);
+        }
+        continue;
+      }
+      if (!activeKey) {
+        if (trimmed) {
+          headerLines.push(line);
+          if (!candidateNameHint && trimmed.length <= 42 && /^[A-Za-z.\s'-]+$/.test(trimmed) && trimmed.split(/\s+/).length >= 2) {
+            candidateNameHint = trimmed;
+          }
+        }
+      } else if (customBuckets[activeKey]) {
+        customBuckets[activeKey].lines.push(line);
+      } else if (buckets[activeKey]) {
+        buckets[activeKey].push(line);
+      }
+    }
+
+    const u = global.RC.utils;
+    const parsed = global.RC.departments.emptyResume(currentDepartment || 'it');
+    const personal = parsePersonal(headerLines, text);
+    Object.assign(parsed.personal, personal);
+
+    if (buckets.summary.length) {
+      parsed.summary = buckets.summary.map(function (l) { return l.trim(); }).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    }
+    if (buckets.skills.length) {
+      const skRes = parseSkillsWithGroups(buckets.skills);
+      parsed.skills = skRes.skills;
+      parsed.skillGroups = skRes.skillGroups;
+      parsed.skillMode = skRes.skillMode;
+    }
+    if (buckets.experience.length) {
+      parsed.experience = parseExperienceBlock(buckets.experience);
+    }
+    if (buckets.education.length) {
+      parsed.education = parseEducationBlock(buckets.education);
+    }
+    if (buckets.projects.length) {
+      parsed.projects = parseProjectsBlock(buckets.projects);
+    }
+    if (buckets.certifications.length) {
+      parsed.certifications = parseCertificationsBlock(buckets.certifications);
+    }
+    if (buckets.languages.length) {
+      parsed.languages = parseLanguagesFromText(buckets.languages.join('\n'));
+    }
+
+    // Build custom sections in detected order
+    const customIdMap = {};
+    Object.keys(customBuckets).forEach(function (ckey) {
+      const cb = customBuckets[ckey];
+      const items = [];
+      cb.lines.forEach(function (raw) {
+        const cleaned = raw.replace(/^[•●▪▸►\-*]\s*/, '').trim();
+        if (!cleaned) return;
+        // Merge wrapped lowercase continuation line with previous item
+        if (items.length > 0 && /^[a-z]/.test(cleaned) && !/^[•●▪▸►\-*]\s+/.test(raw.trim())) {
+          items[items.length - 1] += ' ' + cleaned;
+        } else {
+          items.push(cleaned);
+        }
+      });
+      if (items.length) {
+        const id = u.uid('cs');
+        customIdMap[ckey] = id;
+        parsed.customSections.push({
+          id: id,
+          title: cb.title,
+          visible: true,
+          items: items
+        });
+      }
+    });
+
+    if (buckets.additional.length) {
+      parseAdditionalBlock(buckets.additional, parsed);
+    }
+
+    // Preserve exact ATS sectionOrder detected from the uploaded resume
+    const standardDefaults = ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'languages'];
+    const finalOrder = [];
+    detectedOrder.forEach(function (k) {
+      if (customIdMap[k]) {
+        finalOrder.push(customIdMap[k]);
+      } else if (standardDefaults.indexOf(k) !== -1 && finalOrder.indexOf(k) === -1) {
+        finalOrder.push(k);
+      }
+    });
+    standardDefaults.forEach(function (k) {
+      if (finalOrder.indexOf(k) === -1) finalOrder.push(k);
+    });
+    parsed.customSections.forEach(function (cs) {
+      if (finalOrder.indexOf(cs.id) === -1) finalOrder.push(cs.id);
+    });
+    parsed.sectionOrder = finalOrder;
+
+    const wordCount = text.split(/\s+/).filter(Boolean).length;
+    const detectedPages = Math.max(pageBreakCount + 1, wordCount > 900 ? 3 : (wordCount > 480 ? 2 : 1));
+    const report = computeFillReport(parsed);
+    report.detectedPages = detectedPages;
+    report.customSectionCount = parsed.customSections.length;
+    report.wordCount = wordCount;
+
+    return {
+      data: parsed,
+      report: report
+    };
+  }
+
+  function computeFillReport(data) {
+    const p = data.personal || {};
+    const missingFields = [];
+    if (!p.fullName || !p.fullName.trim()) missingFields.push({ key: 'fullName', label: 'Full Name' });
+    if (!p.jobTitle || !p.jobTitle.trim()) missingFields.push({ key: 'jobTitle', label: 'Target Job Title' });
+    if (!p.email || !p.email.trim()) missingFields.push({ key: 'email', label: 'Email' });
+    if (!p.phone || !p.phone.trim()) missingFields.push({ key: 'phone', label: 'Phone' });
+    if (!p.location || !p.location.trim()) missingFields.push({ key: 'location', label: 'Location' });
+
+    const sectionChecks = [
+      { key: 'personal', label: 'Personal Details', filled: Boolean(p.fullName && (p.email || p.phone)) },
+      { key: 'summary', label: 'Summary', filled: Boolean(data.summary && data.summary.trim()) },
+      { key: 'skills', label: 'Skills', filled: Boolean(data.skills && data.skills.length) },
+      { key: 'experience', label: 'Experience', filled: Boolean(data.experience && data.experience.length) },
+      { key: 'education', label: 'Education', filled: Boolean(data.education && data.education.length) },
+      { key: 'projects', label: 'Projects', filled: Boolean(data.projects && data.projects.length) },
+      { key: 'certifications', label: 'Certifications', filled: Boolean(data.certifications && data.certifications.length) },
+      { key: 'languages', label: 'Languages', filled: Boolean(data.languages && data.languages.length) }
+    ];
+
+    const filledCount = sectionChecks.filter(function (s) { return s.filled; }).length;
+    const totalCount = sectionChecks.length;
+    const missingSections = sectionChecks.filter(function (s) { return !s.filled; }).map(function (s) { return s.key; });
+
+    return {
+      filledCount: filledCount,
+      totalCount: totalCount,
+      sections: sectionChecks,
+      missingFields: missingFields,
+      missingSections: missingSections
+    };
+  }
+
+  global.RC.parser = {
+    extractTextFromFile: extractTextFromFile,
+    parseResumeText: parseResumeText,
+    computeFillReport: computeFillReport,
+    // Expose helpers for testing
+    _detectSectionHeader: detectSectionHeader,
+    _parseLanguagesFromText: parseLanguagesFromText,
+    _parseCertificationsFromInline: parseCertificationsFromInline,
+    _parseSkillsWithGroups: parseSkillsWithGroups
+  };
+})(window);

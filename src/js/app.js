@@ -1,0 +1,2638 @@
+/**
+ * ResumeCraft Pro — Main Application Controller
+ */
+(function (global) {
+  'use strict';
+
+  global.RC = global.RC || {};
+
+  const u = global.RC.utils;
+  const cfg = global.RC.CONFIG;
+  const depts = global.RC.departments;
+  const tpls = global.RC.templates;
+  const spell = global.RC.spellcheck;
+  const parser = global.RC.parser;
+  const auth = global.RC.auth;
+  const sec = global.RC.security;
+  const admin = global.RC.admin;
+
+  // ---------- Application State ----------
+  const state = {
+    resume: null,
+    design: {
+      templateId: 'modern-split',
+      accent: '#16a34a',
+      font: 'inter',
+      density: 'standard',
+      autoFitOnePage: true
+    },
+    activeTab: 'content', // content | import | templates | design
+    templateFilter: 'all', // all | photo | ats
+    zoomMode: 'fit', // fit | manual
+    zoomValue: 0.72,
+    missingHighlight: null, // { fields: Set, sections: Set, report: obj }
+    authModalMode: 'signin', // signin | signup
+    authModalHint: '',
+    pendingTokenCode: '',
+    checkoutPlanId: null,
+    paymentMethod: 'upi', // upi | card
+    collapsedSections: {},
+    importMode: 'replace', // replace | merge
+    mobileView: 'editor' // editor | preview
+  };
+
+  function loadInitialState() {
+    const savedDesign = u.safeStorageGet(cfg.STORAGE_KEYS.DESIGN, null);
+    if (savedDesign && typeof savedDesign === 'object') {
+      state.design = Object.assign({}, state.design, savedDesign);
+    }
+
+    const savedResume = u.safeStorageGet(cfg.STORAGE_KEYS.RESUME_DATA, null);
+    if (savedResume && savedResume.personal) {
+      state.resume = savedResume;
+      if (!state.resume.visibility) {
+        state.resume.visibility = depts.emptyResume(state.resume.department).visibility;
+      }
+      if (!Array.isArray(state.resume.customSections)) {
+        state.resume.customSections = [];
+      }
+    } else {
+      state.resume = u.deepClone(depts.getById('it').sample);
+      state.resume.visibility = depts.emptyResume('it').visibility;
+      saveResume();
+    }
+  }
+
+  function saveResume() {
+    u.safeStorageSet(cfg.STORAGE_KEYS.RESUME_DATA, state.resume);
+  }
+
+  function saveDesign() {
+    u.safeStorageSet(cfg.STORAGE_KEYS.DESIGN, state.design);
+  }
+
+  // ---------- Live Preview & Zoom ----------
+  function renderPageGuides(pages) {
+    const stage = document.getElementById('preview-stage');
+    if (!stage) return;
+    stage.querySelectorAll('.rc-page-guide').forEach(function (el) { el.remove(); });
+    if (pages <= 1) return;
+    for (let p = 2; p <= pages; p++) {
+      const guide = document.createElement('div');
+      guide.className = 'rc-page-guide';
+      guide.style.top = ((p - 1) * 1122) + 'px';
+      guide.innerHTML = '<span>Page ' + p + ' Start</span>';
+      stage.appendChild(guide);
+    }
+  }
+
+  function renderPreview() {
+    const root = document.getElementById('resume-preview-root');
+    if (!root) return;
+    root.innerHTML = tpls.render(state.design.templateId, state.resume, state.design);
+
+    const sheetEl = root.firstElementChild;
+    const fitOn = state.design.autoFitOnePage !== false;
+    const fitResult = sheetEl ? tpls.autoFitOnePage(sheetEl, fitOn) : null;
+
+    const tpl = tpls.getById(state.design.templateId);
+    const nameEl = document.getElementById('preview-tpl-name');
+    const badgeEl = document.getElementById('preview-tpl-badge');
+    const onePageBtn = document.getElementById('btn-toggle-onepage');
+    const onePageTxt = document.getElementById('onepage-status-text');
+
+    if (nameEl) nameEl.textContent = tpl.name;
+    if (badgeEl) {
+      badgeEl.textContent = tpl.badge;
+      badgeEl.className = tpl.hasPhoto
+        ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 shrink-0'
+        : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 shrink-0';
+    }
+
+    if (onePageBtn && onePageTxt && fitResult) {
+      if (!fitOn) {
+        onePageTxt.textContent = fitResult.pages > 1 ? (fitResult.pages + ' Pages (A4)') : 'Multi-Page (1p)';
+        onePageBtn.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition shrink-0';
+      } else if (fitResult.fitted) {
+        const pct = Math.round(fitResult.scale * 100);
+        onePageTxt.textContent = pct < 99 ? ('1-Page ✓ ' + pct + '%') : '1-Page ✓';
+        onePageBtn.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition shrink-0';
+      } else {
+        onePageTxt.textContent = fitResult.pages + ' Pages (Switch?)';
+        onePageBtn.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 transition shrink-0';
+      }
+    }
+
+    renderPageGuides(!fitOn && fitResult ? fitResult.pages : 1);
+    sec.apply();
+    applyZoom();
+    updateSpellBadge();
+  }
+
+  const debouncedPreview = u.debounce(renderPreview, 60);
+
+  function computeFitZoom() {
+    const bg = document.getElementById('preview-canvas-bg');
+    if (!bg) return 0.72;
+    const availW = bg.clientWidth - 48;
+    if (availW <= 100) return 0.5;
+    return Math.min(1.05, Math.max(0.32, availW / 794));
+  }
+
+  function applyZoom() {
+    const wrap = document.getElementById('preview-scale-wrap');
+    const outer = document.getElementById('preview-scale-outer');
+    const readout = document.getElementById('zoom-readout');
+    if (!wrap || !outer) return;
+
+    const scale = state.zoomMode === 'fit' ? computeFitZoom() : state.zoomValue;
+    wrap.style.transform = 'scale(' + scale.toFixed(3) + ')';
+    // Adjust outer height so scrollbars reflect scaled sheet cleanly
+    const frame = document.getElementById('preview-stage');
+    const rawH = frame ? frame.offsetHeight : 1123;
+    outer.style.height = Math.round(rawH * scale + 20) + 'px';
+    outer.style.width = Math.round(794 * scale) + 'px';
+    if (readout) {
+      readout.textContent = state.zoomMode === 'fit'
+        ? Math.round(scale * 100) + '%'
+        : Math.round(scale * 100) + '%';
+    }
+  }
+
+  // ---------- Missing Field Highlighting & Auto-Fill Banner ----------
+  function isFieldMissing(key) {
+    if (!state.missingHighlight) return false;
+    const val = (state.resume.personal || {})[key];
+    return !val || !String(val).trim();
+  }
+
+  function isSectionMissing(secKey) {
+    if (!state.missingHighlight) return false;
+    if (secKey === 'summary') return !(state.resume.summary && state.resume.summary.trim());
+    if (Array.isArray(state.resume[secKey])) return state.resume[secKey].length === 0;
+    return false;
+  }
+
+  function renderAutofillBanner() {
+    const banner = document.getElementById('autofill-banner');
+    if (!banner) return;
+    if (!state.missingHighlight) {
+      banner.classList.add('hidden');
+      banner.innerHTML = '';
+      return;
+    }
+
+    const report = parser.computeFillReport(state.resume);
+    const missingSecs = report.sections.filter(function (s) { return !s.filled; });
+    const allDone = missingSecs.length === 0 && report.missingFields.length === 0;
+
+    banner.className = allDone
+      ? 'shrink-0 bg-emerald-50 border-b border-emerald-300 px-3.5 py-2.5'
+      : 'shrink-0 bg-amber-50 border-b border-amber-300 px-3.5 py-2.5';
+
+    const chips = missingSecs.map(function (s) {
+      return '<button type="button" data-jump-sec="' + u.escapeHtml(s.key) + '" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 transition">' + u.escapeHtml(s.label) + ' missing</button>';
+    }).join('');
+
+    banner.innerHTML =
+      '<div class="flex items-start justify-between gap-2">' +
+        '<div class="min-w-0">' +
+          '<div class="text-xs font-bold flex items-center gap-1.5 ' + (allDone ? 'text-emerald-700' : 'text-amber-800') + '">' +
+            '<i class="fa-solid ' + (allDone ? 'fa-circle-check' : 'fa-triangle-exclamation') + '"></i>' +
+            '<span>Auto-filled ' + report.filledCount + '/' + report.totalCount + ' sections</span>' +
+          '</div>' +
+          (allDone
+            ? '<div class="text-[11px] text-emerald-700 mt-0.5">All core sections &amp; personal fields look complete! Review and export.</div>'
+            : '<div class="flex flex-wrap items-center gap-1.5 mt-1.5">' + chips + (report.missingFields.length ? '<span class="text-[10px] text-amber-700 ml-1">Amber fields need review</span>' : '') + '</div>'
+          ) +
+        '</div>' +
+        '<button type="button" id="btn-dismiss-autofill-banner" class="text-emerald-700 hover:text-emerald-950 text-xs px-1" title="Dismiss"><i class="fa-solid fa-xmark"></i></button>' +
+      '</div>';
+    banner.classList.remove('hidden');
+
+    const dismissBtn = document.getElementById('btn-dismiss-autofill-banner');
+    if (dismissBtn) {
+      dismissBtn.addEventListener('click', function () {
+        state.missingHighlight = null;
+        renderAutofillBanner();
+        renderContentTab();
+      });
+    }
+
+    banner.querySelectorAll('[data-jump-sec]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const key = btn.getAttribute('data-jump-sec');
+        switchTab('content');
+        state.collapsedSections[key] = false;
+        renderContentTab();
+        const el = document.getElementById('sec-card-' + key);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+  }
+
+  // ---------- Header & Auth UI Sync ----------
+  function renderHeaderDeptSelect() {
+    const sel = document.getElementById('header-department-select');
+    if (!sel) return;
+    sel.innerHTML = depts.LIST.map(function (d) {
+      return '<option value="' + u.escapeHtml(d.id) + '"' + (d.id === state.resume.department ? ' selected' : '') + '>' + u.escapeHtml(d.shortName) + '</option>';
+    }).join('');
+  }
+
+  function updateAuthUI() {
+    const user = auth.getCurrentUser();
+    const adminBtn = document.getElementById('btn-open-admin');
+    const authLabel = document.getElementById('auth-btn-label');
+    const pricingLabel = document.getElementById('pricing-btn-label');
+
+    if (adminBtn) {
+      adminBtn.classList.toggle('hidden', !auth.isAdmin());
+    }
+
+    if (authLabel) {
+      authLabel.textContent = user ? user.name.split(' ')[0] : 'Sign In';
+    }
+
+    if (pricingLabel) {
+      if (user && user.role === 'admin') {
+        pricingLabel.textContent = 'Admin Pro';
+      } else if (auth.isSubscriptionActive(user)) {
+        pricingLabel.textContent = user.plan === 'yearly' ? '1 Year Pro' : (user.plan === 'weekly' ? '1 Week Pro' : '1 Month Pro');
+      } else if (auth.hasCredits(user)) {
+        pricingLabel.textContent = user.credits + ' Credit' + (user.credits > 1 ? 's' : '');
+      } else {
+        pricingLabel.textContent = 'Upgrade';
+      }
+    }
+
+    sec.apply();
+  }
+
+  // ---------- Tab Switching ----------
+  function switchTab(tabId) {
+    state.activeTab = tabId;
+    document.querySelectorAll('.editor-tab-btn').forEach(function (btn) {
+      const active = btn.getAttribute('data-editor-tab') === tabId;
+      btn.className = 'editor-tab-btn px-3 py-2 text-xs whitespace-nowrap inline-flex items-center gap-1.5 border-b-2 transition ' +
+        (active ? 'font-bold border-emerald-600 text-emerald-950' : 'font-semibold border-transparent text-emerald-700 hover:text-emerald-900');
+    });
+
+    ['content', 'import', 'templates', 'design'].forEach(function (t) {
+      const panel = document.getElementById('tab-' + t + '-panel');
+      if (panel) panel.classList.toggle('hidden', t !== tabId);
+    });
+
+    if (tabId === 'content') renderContentTab();
+    if (tabId === 'import') renderImportTab();
+    if (tabId === 'templates') renderTemplatesTab();
+    if (tabId === 'design') renderDesignTab();
+  }
+
+  // ---------- Helper: Collapsible Section Card ----------
+  function sectionCard(key, title, icon, bodyHtml, options) {
+    const opts = options || {};
+    const isCollapsed = Boolean(state.collapsedSections[key]);
+    const isVisible = opts.hasToggle ? (state.resume.visibility[key] !== false) : true;
+    const missingRing = opts.missing ? ' section-missing-ring' : '';
+
+    return '<div id="sec-card-' + u.escapeHtml(key) + '" class="bg-white border border-green-200 rounded-xl overflow-hidden transition' + missingRing + '">' +
+      '<div class="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-white border-b ' + (isCollapsed ? 'border-transparent' : 'border-green-200/80') + '">' +
+        '<button type="button" data-collapse-sec="' + u.escapeHtml(key) + '" class="flex items-center gap-2 text-left min-w-0 flex-1">' +
+          '<i class="fa-solid ' + icon + ' text-emerald-600 text-xs w-4 text-center"></i>' +
+          '<span class="text-xs font-bold text-emerald-950 truncate">' + u.escapeHtml(title) + '</span>' +
+          (opts.badge ? '<span class="px-1.5 py-0.5 rounded-full bg-green-100 text-[10px] font-semibold text-emerald-800">' + u.escapeHtml(opts.badge) + '</span>' : '') +
+          (opts.missing ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-100 text-[9px] font-bold text-amber-700 border border-amber-300 uppercase">Empty</span>' : '') +
+        '</button>' +
+        '<div class="flex items-center gap-1 shrink-0">' +
+          (opts.canReorder
+            ? '<button type="button" data-move-sec="' + u.escapeHtml(key) + '" data-dir="-1" title="Move section up" class="w-6 h-6 rounded-md hover:bg-green-100 flex items-center justify-center text-[10px] text-emerald-700"><i class="fa-solid fa-arrow-up"></i></button>' +
+              '<button type="button" data-move-sec="' + u.escapeHtml(key) + '" data-dir="1" title="Move section down" class="w-6 h-6 rounded-md hover:bg-green-100 flex items-center justify-center text-[10px] text-emerald-700"><i class="fa-solid fa-arrow-down"></i></button>'
+            : '') +
+          (opts.hasToggle
+            ? '<button type="button" data-toggle-vis="' + u.escapeHtml(key) + '" title="' + (isVisible ? 'Hide section on resume' : 'Show section on resume') + '" class="w-7 h-7 rounded-md hover:bg-green-100 flex items-center justify-center text-xs ' + (isVisible ? 'text-emerald-600' : 'text-emerald-600/80') + '">' +
+                '<i class="fa-solid ' + (isVisible ? 'fa-eye' : 'fa-eye-slash') + '"></i>' +
+              '</button>'
+            : '') +
+          '<button type="button" data-collapse-sec="' + u.escapeHtml(key) + '" class="w-7 h-7 rounded-md hover:bg-green-100 flex items-center justify-center text-emerald-700 text-[11px]">' +
+            '<i class="fa-solid ' + (isCollapsed ? 'fa-chevron-down' : 'fa-chevron-up') + '"></i>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="p-3.5 ' + (isCollapsed ? 'hidden' : '') + '">' + bodyHtml + '</div>' +
+    '</div>';
+  }
+
+  // ---------- TAB 1: CONTENT EDITOR ----------
+  function renderContentTab() {
+    const container = document.getElementById('tab-content-panel');
+    if (!container) return;
+    const dept = depts.getById(state.resume.department);
+    const p = state.resume.personal;
+
+    const getSecLabel = function (k) {
+      return (state.resume.sectionTitles && state.resume.sectionTitles[k]) || dept.labels[k] || k;
+    };
+
+    const deptBar =
+      '<div class="bg-white border border-green-200 rounded-xl p-3.5 mb-3.5">' +
+        '<div class="flex items-center justify-between gap-2 mb-2 flex-wrap">' +
+          '<div class="text-[11px] font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">' +
+            '<i class="fa-solid fa-layer-group text-emerald-600"></i> Department / Industry Preset' +
+          '</div>' +
+          '<div class="flex items-center gap-2">' +
+            '<button type="button" id="btn-open-arrange" class="px-2 py-0.5 rounded-md bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-[10px] font-bold text-emerald-800 transition">' +
+              '<i class="fa-solid fa-bars-staggered mr-1"></i>Arrange / Replace' +
+            '</button>' +
+            '<button type="button" id="btn-load-sample-inline" class="text-[11px] font-semibold text-emerald-600 hover:text-emerald-800 transition">' +
+              '<i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Sample Data' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
+        '<select id="editor-department-select" class="rc-select font-medium">' +
+          depts.LIST.map(function (d) {
+            return '<option value="' + u.escapeHtml(d.id) + '"' + (d.id === dept.id ? ' selected' : '') + '>' + u.escapeHtml(d.name) + '</option>';
+          }).join('') +
+        '</select>' +
+        '<p class="text-[10px] text-emerald-700 mt-1.5">Updates headings, placeholders &amp; skill chips. Use <strong>Arrange / Replace</strong> to reorder or swap sections like FlowCV.</p>' +
+      '</div>';
+
+    // Personal Details Card
+    const fieldCls = function (k) { return 'rc-input' + (isFieldMissing(k) ? ' field-missing' : ''); };
+    const missingHint = function (k) { return isFieldMissing(k) ? '<span class="text-amber-600 text-[9px] font-bold uppercase">Needed</span>' : ''; };
+
+    const personalBody =
+      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+        '<div><label class="rc-label">Full Name ' + missingHint('fullName') + '</label>' +
+          '<input data-personal="fullName" class="' + fieldCls('fullName') + '" value="' + u.escapeHtml(p.fullName) + '" placeholder="' + u.escapeHtml(dept.placeholders.fullName) + '" /></div>' +
+        '<div><label class="rc-label">Target Job Title ' + missingHint('jobTitle') + '</label>' +
+          '<input data-personal="jobTitle" class="' + fieldCls('jobTitle') + '" value="' + u.escapeHtml(p.jobTitle) + '" placeholder="' + u.escapeHtml(dept.placeholders.jobTitle) + '" /></div>' +
+        '<div><label class="rc-label">Email ' + missingHint('email') + '</label>' +
+          '<input data-personal="email" type="email" class="' + fieldCls('email') + '" value="' + u.escapeHtml(p.email) + '" placeholder="you@email.com" /></div>' +
+        '<div><label class="rc-label">Phone ' + missingHint('phone') + '</label>' +
+          '<input data-personal="phone" class="' + fieldCls('phone') + '" value="' + u.escapeHtml(p.phone) + '" placeholder="+91 98765 43210" /></div>' +
+        '<div class="sm:col-span-2"><label class="rc-label">Location ' + missingHint('location') + '</label>' +
+          '<input data-personal="location" class="' + fieldCls('location') + '" value="' + u.escapeHtml(p.location) + '" placeholder="City, State / Country" /></div>' +
+        '<div><label class="rc-label">LinkedIn URL</label>' +
+          '<input data-personal="linkedin" class="rc-input" value="' + u.escapeHtml(p.linkedin) + '" placeholder="linkedin.com/in/username" /></div>' +
+        '<div><label class="rc-label">GitHub URL</label>' +
+          '<input data-personal="github" class="rc-input" value="' + u.escapeHtml(p.github) + '" placeholder="github.com/username" /></div>' +
+        '<div class="sm:col-span-2"><label class="rc-label">Portfolio / Website</label>' +
+          '<input data-personal="portfolio" class="rc-input" value="' + u.escapeHtml(p.portfolio) + '" placeholder="yourportfolio.dev" /></div>' +
+      '</div>';
+
+    // Summary Card
+    const summaryBody =
+      '<textarea id="input-summary" spellcheck="true" rows="4" class="rc-textarea' + (isSectionMissing('summary') ? ' field-missing' : '') + '" placeholder="' + u.escapeHtml(dept.placeholders.summary) + '">' + u.escapeHtml(state.resume.summary) + '</textarea>';
+
+    // Skills Card (Categorized ATS mode + Flat mode)
+    const isGroupedSkills = state.resume.skillMode === 'grouped';
+    const presetCats = dept.skillCategories || ['Frontend', 'Backend', 'Databases', 'Core Concepts', 'Tools'];
+    if (!Array.isArray(state.resume.skillGroups)) state.resume.skillGroups = [];
+
+    const existingCatNames = new Set(state.resume.skillGroups.map(function (g) { return String(g.category || '').toLowerCase(); }));
+    const catChips = presetCats.filter(function (c) { return !existingCatNames.has(c.toLowerCase()); }).map(function (cat) {
+      return '<button type="button" data-quick-cat="' + u.escapeHtml(cat) + '" class="px-2 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-semibold transition">+ ' + u.escapeHtml(cat) + '</button>';
+    }).join('');
+
+    const skillGroupsHtml = state.resume.skillGroups.map(function (grp, gIdx) {
+      const itemsHtml = (grp.items || []).map(function (it, sIdx) {
+        return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-emerald-900 text-[10.5px] font-medium">' +
+          u.escapeHtml(it) +
+          '<button type="button" data-remove-cat-skill="' + gIdx + '" data-skill-idx="' + sIdx + '" class="hover:text-rose-600 transition"><i class="fa-solid fa-xmark text-[9px]"></i></button>' +
+        '</span>';
+      }).join('');
+      return '<div class="bg-green-50 border border-green-200 rounded-lg p-2.5 mb-2.5 last:mb-0">' +
+        '<div class="flex items-center gap-2 mb-2">' +
+          '<input data-cat-title="' + gIdx + '" class="rc-input font-bold py-1 text-xs flex-1" value="' + u.escapeHtml(grp.category) + '" placeholder="Category (e.g. Frontend, Backend, DB)" />' +
+          '<button type="button" data-remove-cat="' + gIdx + '" title="Remove entire category" class="px-2 py-1 rounded-md bg-white hover:bg-rose-100 border border-green-200 hover:border-rose-300 text-rose-600 text-[10px] font-semibold shrink-0 transition"><i class="fa-solid fa-trash-can mr-1"></i>Remove</button>' +
+        '</div>' +
+        (itemsHtml ? '<div class="flex flex-wrap gap-1.5 mb-2">' + itemsHtml + '</div>' : '<div class="text-[10px] text-emerald-600/80 mb-2">No skills in this category yet.</div>') +
+        '<div class="flex gap-1.5">' +
+          '<input data-cat-input="' + gIdx + '" class="rc-input py-1 text-[11px] flex-1" placeholder="Add skills (comma-separated) &amp; press Enter..." />' +
+          '<button type="button" data-add-cat-skill="' + gIdx + '" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-bold shrink-0">Add</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    const skillTags = (state.resume.skills || []).map(function (sk, idx) {
+      return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-[11px] font-medium">' +
+        u.escapeHtml(sk) +
+        '<button type="button" data-remove-skill="' + idx + '" class="hover:text-rose-700 transition"><i class="fa-solid fa-xmark text-[10px]"></i></button>' +
+      '</span>';
+    }).join('');
+    const existingSet = new Set((state.resume.skills || []).map(function (s) { return s.toLowerCase(); }));
+    const quickChips = dept.skillChips.filter(function (c) { return !existingSet.has(c.toLowerCase()); }).map(function (chip) {
+      return '<button type="button" data-quick-skill="' + u.escapeHtml(chip) + '" class="px-2 py-0.5 rounded-full bg-green-100 hover:bg-emerald-200 hover:border-emerald-500/50 border border-green-300 text-emerald-800 text-[10px] font-medium transition">+ ' + u.escapeHtml(chip) + '</button>';
+    }).join('');
+
+    const skillsModeToggle =
+      '<div class="flex items-center justify-between gap-2 mb-3 flex-wrap">' +
+        '<div class="inline-flex bg-green-50 border border-green-200 rounded-lg p-0.5 text-[11px]">' +
+          '<button type="button" data-skill-mode="grouped" class="px-2.5 py-1 rounded-md font-semibold transition ' + (isGroupedSkills ? 'bg-emerald-600 text-white shadow-sm' : 'text-emerald-800 hover:bg-green-100') + '">Categorized (ATS)</button>' +
+          '<button type="button" data-skill-mode="flat" class="px-2.5 py-1 rounded-md font-semibold transition ' + (!isGroupedSkills ? 'bg-emerald-600 text-white shadow-sm' : 'text-emerald-800 hover:bg-green-100') + '">Flat List</button>' +
+        '</div>' +
+        '<span class="text-[10px] text-emerald-700">' + (isGroupedSkills ? 'Renders as <strong>Category: Skill 1, Skill 2</strong>' : 'Simple tags / comma list') + '</span>' +
+      '</div>';
+
+    const skillsBody = skillsModeToggle + (isGroupedSkills
+      ? (skillGroupsHtml || '<div class="text-[11px] text-emerald-700 bg-green-50 border border-green-200 rounded-lg p-3 mb-2.5">No categories yet — add one below or click a preset chip!</div>') +
+        '<button type="button" id="btn-add-skill-cat" class="mt-2 w-full py-1.5 rounded-lg border border-dashed border-emerald-400 hover:bg-emerald-50 text-xs font-bold text-emerald-700 transition"><i class="fa-solid fa-plus mr-1"></i>Add Custom Category</button>' +
+        '<div class="pt-2.5 mt-2.5 border-t border-green-200/80">' +
+          '<div class="text-[10px] font-semibold text-emerald-700 mb-1.5">Quick-Add Categories:</div>' +
+          '<div class="flex flex-wrap gap-1.5">' + (catChips || '<span class="text-[10px] text-emerald-600">All preset categories added!</span>') + '</div>' +
+        '</div>'
+      : '<div class="flex gap-2 mb-2.5">' +
+          '<input id="input-new-skill" class="rc-input flex-1" placeholder="Type skill (or comma-separated list) &amp; press Enter..." />' +
+          '<button type="button" id="btn-add-skill" class="px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0">Add</button>' +
+        '</div>' +
+        (skillTags ? '<div class="flex flex-wrap gap-1.5 mb-3">' + skillTags + '</div>' : '<div class="text-[11px] text-emerald-600/80 mb-2">No skills added yet.</div>') +
+        '<div class="pt-2.5 border-t border-green-200/80">' +
+          '<div class="text-[10px] font-semibold text-emerald-700 mb-1.5">Quick-Add ' + u.escapeHtml(dept.shortName) + ' Chips:</div>' +
+          '<div class="flex flex-wrap gap-1.5">' + (quickChips || '<span class="text-[10px] text-emerald-600">All preset chips added!</span>') + '</div>' +
+        '</div>'
+    );
+
+    // Work Experience Card
+    const expRows = (state.resume.experience || []).map(function (exp, i) {
+      return '<div class="bg-emerald-950/35 border border-green-200 rounded-lg p-3 mb-2.5 last:mb-0">' +
+        '<div class="flex items-center justify-between mb-2">' +
+          '<span class="text-[11px] font-bold text-emerald-700">Experience #' + (i + 1) + '</span>' +
+          '<button type="button" data-remove-exp="' + i + '" class="text-[11px] text-rose-600 hover:text-rose-700"><i class="fa-solid fa-trash-can mr-1"></i>Remove</button>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">' +
+          '<input data-exp="' + i + '" data-field="title" class="rc-input" value="' + u.escapeHtml(exp.title) + '" placeholder="' + u.escapeHtml(dept.placeholders.expTitle) + '" />' +
+          '<input data-exp="' + i + '" data-field="company" class="rc-input" value="' + u.escapeHtml(exp.company) + '" placeholder="' + u.escapeHtml(dept.placeholders.expCompany) + '" />' +
+          '<input data-exp="' + i + '" data-field="location" class="rc-input" value="' + u.escapeHtml(exp.location) + '" placeholder="Location (e.g. Bengaluru, IN)" />' +
+          '<div class="grid grid-cols-2 gap-1.5">' +
+            '<input data-exp="' + i + '" data-field="startDate" class="rc-input" value="' + u.escapeHtml(exp.startDate) + '" placeholder="Start (Jan 2022)" />' +
+            '<input data-exp="' + i + '" data-field="endDate" class="rc-input" value="' + u.escapeHtml(exp.endDate) + '" placeholder="End (Present)" />' +
+          '</div>' +
+        '</div>' +
+        '<label class="rc-label">Impact Bullets <span class="text-[10px] font-normal text-emerald-600/80">One bullet per line</span></label>' +
+        '<textarea data-exp-bullets="' + i + '" spellcheck="true" rows="3" class="rc-textarea" placeholder="Led migration reducing latency by 40%...&#10;Mentored 5 junior teammates...">' + u.escapeHtml((exp.bullets || []).join('\n')) + '</textarea>' +
+      '</div>';
+    }).join('');
+    const expBody = expRows + '<button type="button" id="btn-add-exp" class="mt-2.5 w-full py-2 rounded-lg border border-dashed border-green-300 hover:border-emerald-600 hover:bg-emerald-50 text-xs font-semibold text-emerald-700 transition"><i class="fa-solid fa-plus mr-1.5"></i>Add Experience</button>';
+
+    // Education Card
+    const eduRows = (state.resume.education || []).map(function (ed, i) {
+      return '<div class="bg-emerald-950/35 border border-green-200 rounded-lg p-3 mb-2.5 last:mb-0">' +
+        '<div class="flex items-center justify-between mb-2">' +
+          '<span class="text-[11px] font-bold text-emerald-700">Education #' + (i + 1) + '</span>' +
+          '<button type="button" data-remove-edu="' + i + '" class="text-[11px] text-rose-600 hover:text-rose-700"><i class="fa-solid fa-trash-can mr-1"></i>Remove</button>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+          '<input data-edu="' + i + '" data-field="degree" class="rc-input sm:col-span-2" value="' + u.escapeHtml(ed.degree) + '" placeholder="Degree / Qualification (e.g. B.Tech CSE)" />' +
+          '<input data-edu="' + i + '" data-field="institution" class="rc-input sm:col-span-2" value="' + u.escapeHtml(ed.institution) + '" placeholder="University / College / Board" />' +
+          '<input data-edu="' + i + '" data-field="dateRange" class="rc-input" value="' + u.escapeHtml(ed.dateRange) + '" placeholder="2020 – 2024" />' +
+          '<input data-edu="' + i + '" data-field="grade" class="rc-input" value="' + u.escapeHtml(ed.grade) + '" placeholder="CGPA: 8.5 / 10 or 88%" />' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    const eduBody = eduRows + '<button type="button" id="btn-add-edu" class="mt-2.5 w-full py-2 rounded-lg border border-dashed border-green-300 hover:border-emerald-600 hover:bg-emerald-50 text-xs font-semibold text-emerald-700 transition"><i class="fa-solid fa-plus mr-1.5"></i>Add Education</button>';
+
+    // Projects Card
+    const projRows = (state.resume.projects || []).map(function (pr, i) {
+      return '<div class="bg-emerald-950/35 border border-green-200 rounded-lg p-3 mb-2.5 last:mb-0">' +
+        '<div class="flex items-center justify-between mb-2">' +
+          '<span class="text-[11px] font-bold text-emerald-700">Project #' + (i + 1) + '</span>' +
+          '<button type="button" data-remove-proj="' + i + '" class="text-[11px] text-rose-600 hover:text-rose-700"><i class="fa-solid fa-trash-can mr-1"></i>Remove</button>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">' +
+          '<input data-proj="' + i + '" data-field="title" class="rc-input sm:col-span-2" value="' + u.escapeHtml(pr.title) + '" placeholder="' + u.escapeHtml(dept.placeholders.projName) + '" />' +
+          '<input data-proj="' + i + '" data-field="tech" class="rc-input" value="' + u.escapeHtml(pr.tech) + '" placeholder="' + u.escapeHtml(dept.placeholders.projTech) + '" />' +
+          '<input data-proj="' + i + '" data-field="date" class="rc-input" value="' + u.escapeHtml(pr.date) + '" placeholder="Year / Date" />' +
+          '<input data-proj="' + i + '" data-field="link" class="rc-input sm:col-span-2" value="' + u.escapeHtml(pr.link) + '" placeholder="Live or GitHub URL (optional)" />' +
+        '</div>' +
+        '<textarea data-proj="' + i + '" data-field="description" spellcheck="true" rows="2" class="rc-textarea" placeholder="Brief outcome-focused description...">' + u.escapeHtml(pr.description) + '</textarea>' +
+      '</div>';
+    }).join('');
+    const projBody = projRows + '<button type="button" id="btn-add-proj" class="mt-2.5 w-full py-2 rounded-lg border border-dashed border-green-300 hover:border-emerald-600 hover:bg-emerald-50 text-xs font-semibold text-emerald-700 transition"><i class="fa-solid fa-plus mr-1.5"></i>Add Project</button>';
+
+    // Certifications & Licenses Card
+    const certRows = (state.resume.certifications || []).map(function (c, i) {
+      return '<div class="bg-emerald-950/35 border border-green-200 rounded-lg p-3 mb-2.5 last:mb-0">' +
+        '<div class="flex items-center justify-between mb-2">' +
+          '<span class="text-[11px] font-bold text-emerald-700">Certification #' + (i + 1) + '</span>' +
+          '<button type="button" data-remove-cert="' + i + '" class="text-[11px] text-rose-600 hover:text-rose-700"><i class="fa-solid fa-trash-can mr-1"></i>Remove</button>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+          '<input data-cert="' + i + '" data-field="name" class="rc-input sm:col-span-2" value="' + u.escapeHtml(c.name) + '" placeholder="' + u.escapeHtml(dept.placeholders.certName) + '" />' +
+          '<input data-cert="' + i + '" data-field="issuer" class="rc-input" value="' + u.escapeHtml(c.issuer) + '" placeholder="' + u.escapeHtml(dept.placeholders.certIssuer) + '" />' +
+          '<input data-cert="' + i + '" data-field="year" class="rc-input" value="' + u.escapeHtml(c.year) + '" placeholder="Year / Validity (e.g. 2025)" />' +
+          '<input data-cert="' + i + '" data-field="credential" class="rc-input" value="' + u.escapeHtml(c.credential) + '" placeholder="Credential ID or URL" />' +
+          '<input data-cert="' + i + '" data-field="note" class="rc-input" value="' + u.escapeHtml(c.note) + '" placeholder="Optional short note" />' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    const certBody = certRows + '<button type="button" id="btn-add-cert" class="mt-2.5 w-full py-2 rounded-lg border border-dashed border-green-300 hover:border-emerald-600 hover:bg-emerald-50 text-xs font-semibold text-emerald-700 transition"><i class="fa-solid fa-plus mr-1.5"></i>Add Certification / License</button>';
+
+    // Languages Card
+    const existingLangs = new Set((state.resume.languages || []).map(function (l) { return l.name.toLowerCase(); }));
+    const langRows = (state.resume.languages || []).map(function (l, i) {
+      return '<div class="flex items-center gap-2 mb-2">' +
+        '<input data-lang="' + i + '" data-field="name" class="rc-input flex-1" value="' + u.escapeHtml(l.name) + '" placeholder="Language" />' +
+        '<select data-lang="' + i + '" data-field="level" class="rc-select w-36">' +
+          cfg.PROFICIENCY_LEVELS.map(function (lvl) {
+            return '<option value="' + u.escapeHtml(lvl.value) + '"' + (l.level === lvl.value ? ' selected' : '') + '>' + u.escapeHtml(lvl.label) + '</option>';
+          }).join('') +
+        '</select>' +
+        '<button type="button" data-remove-lang="' + i + '" class="w-8 h-8 rounded-lg bg-green-100 hover:bg-rose-100 text-emerald-700 hover:text-rose-700 flex items-center justify-center shrink-0"><i class="fa-solid fa-xmark text-xs"></i></button>' +
+      '</div>';
+    }).join('');
+    const quickLangChips = cfg.QUICK_LANGUAGES.filter(function (name) { return !existingLangs.has(name.toLowerCase()); }).map(function (name) {
+      return '<button type="button" data-quick-lang="' + u.escapeHtml(name) + '" class="px-2 py-0.5 rounded-full bg-green-100 hover:bg-emerald-200 border border-green-300 text-emerald-800 text-[10px] font-medium transition">+ ' + u.escapeHtml(name) + '</button>';
+    }).join('');
+    const langBody =
+      langRows +
+      '<button type="button" id="btn-add-lang" class="w-full py-1.5 mb-2.5 rounded-lg border border-dashed border-green-300 hover:border-emerald-600 text-xs font-semibold text-emerald-700 transition"><i class="fa-solid fa-plus mr-1"></i>Add Language</button>' +
+      '<div class="pt-2 border-t border-green-200/80">' +
+        '<div class="text-[10px] font-semibold text-emerald-700 mb-1.5">Quick-Add Languages:</div>' +
+        '<div class="flex flex-wrap gap-1.5">' + (quickLangChips || '<span class="text-[10px] text-emerald-600">All quick languages added.</span>') + '</div>' +
+      '</div>';
+
+    // Custom Sections
+    const customCards = (state.resume.customSections || []).map(function (cs, idx) {
+      const vis = cs.visible !== false;
+      return '<div class="bg-white border border-green-200 rounded-xl p-3.5">' +
+        '<div class="flex items-center gap-2 mb-2.5">' +
+          '<i class="fa-solid fa-folder-plus text-pink-600 text-xs"></i>' +
+          '<input data-cs-title="' + idx + '" class="rc-input font-bold flex-1" value="' + u.escapeHtml(cs.title) + '" placeholder="Section Title (e.g. Awards, Publications)" />' +
+          '<button type="button" data-cs-toggle="' + idx + '" title="' + (vis ? 'Hide' : 'Show') + '" class="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center ' + (vis ? 'text-emerald-600' : 'text-emerald-600/80') + '"><i class="fa-solid ' + (vis ? 'fa-eye' : 'fa-eye-slash') + ' text-xs"></i></button>' +
+          '<button type="button" data-cs-remove="' + idx + '" class="w-8 h-8 rounded-lg bg-green-100 hover:bg-rose-100 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-trash-can text-xs"></i></button>' +
+        '</div>' +
+        '<label class="rc-label">Entries / Bullets <span class="text-[10px] font-normal text-emerald-600/80">One per line</span></label>' +
+        '<textarea data-cs-items="' + idx + '" spellcheck="true" rows="3" class="rc-textarea" placeholder="Awarded Best Innovation Prize (2025)&#10;Published article on...">' + u.escapeHtml((cs.items || []).join('\n')) + '</textarea>' +
+      '</div>';
+    }).join('');
+
+    const cardMap = {
+      summary: sectionCard('summary', getSecLabel('summary'), 'fa-align-left', summaryBody, { hasToggle: true, canReorder: true, missing: isSectionMissing('summary') }),
+      skills: sectionCard('skills', getSecLabel('skills'), 'fa-bolt', skillsBody, { hasToggle: true, canReorder: true, badge: String((state.resume.skills || []).length), missing: isSectionMissing('skills') }),
+      experience: sectionCard('experience', getSecLabel('experience'), 'fa-briefcase', expBody, { hasToggle: true, canReorder: true, badge: String((state.resume.experience || []).length), missing: isSectionMissing('experience') }),
+      education: sectionCard('education', getSecLabel('education'), 'fa-graduation-cap', eduBody, { hasToggle: true, canReorder: true, badge: String((state.resume.education || []).length), missing: isSectionMissing('education') }),
+      projects: sectionCard('projects', getSecLabel('projects'), 'fa-diagram-project', projBody, { hasToggle: true, canReorder: true, badge: String((state.resume.projects || []).length), missing: isSectionMissing('projects') }),
+      certifications: sectionCard('certifications', getSecLabel('certifications'), 'fa-certificate', certBody, { hasToggle: true, canReorder: true, badge: String((state.resume.certifications || []).length), missing: isSectionMissing('certifications') }),
+      languages: sectionCard('languages', getSecLabel('languages'), 'fa-language', langBody, { hasToggle: true, canReorder: true, badge: String((state.resume.languages || []).length), missing: isSectionMissing('languages') })
+    };
+    const orderedKeys = tpls.getOrderedSectionKeys(state.resume);
+    const orderedCardsHtml = orderedKeys.map(function (k) {
+      if (cardMap[k]) return cardMap[k];
+      const idx = (state.resume.customSections || []).findIndex(function (c) { return c.id === k; });
+      if (idx === -1) return '';
+      const cs = state.resume.customSections[idx];
+      const vis = cs.visible !== false;
+      return '<div id="sec-card-' + u.escapeHtml(cs.id) + '" class="bg-white border border-green-200 rounded-xl p-3.5">' +
+        '<div class="flex items-center gap-1.5 mb-2.5">' +
+          '<i class="fa-solid fa-folder-plus text-pink-600 text-xs"></i>' +
+          '<input data-cs-title="' + idx + '" class="rc-input font-bold flex-1" value="' + u.escapeHtml(cs.title) + '" placeholder="Section Title (e.g. Awards, Publications)" />' +
+          '<button type="button" data-move-sec="' + u.escapeHtml(cs.id) + '" data-dir="-1" title="Move up" class="w-7 h-7 rounded-md hover:bg-green-100 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-arrow-up text-[10px]"></i></button>' +
+          '<button type="button" data-move-sec="' + u.escapeHtml(cs.id) + '" data-dir="1" title="Move down" class="w-7 h-7 rounded-md hover:bg-green-100 text-emerald-700 flex items-center justify-center"><i class="fa-solid fa-arrow-down text-[10px]"></i></button>' +
+          '<button type="button" data-cs-toggle="' + idx + '" title="' + (vis ? 'Hide' : 'Show') + '" class="w-7 h-7 rounded-md bg-green-100 flex items-center justify-center ' + (vis ? 'text-emerald-600' : 'text-emerald-600/80') + '"><i class="fa-solid ' + (vis ? 'fa-eye' : 'fa-eye-slash') + ' text-xs"></i></button>' +
+          '<button type="button" data-cs-remove="' + idx + '" class="w-7 h-7 rounded-md bg-green-100 hover:bg-rose-100 text-rose-600 flex items-center justify-center"><i class="fa-solid fa-trash-can text-xs"></i></button>' +
+        '</div>' +
+        '<label class="rc-label">Entries / Bullets <span class="text-[10px] font-normal text-emerald-600/80">One per line</span></label>' +
+        '<textarea data-cs-items="' + idx + '" spellcheck="true" rows="3" class="rc-textarea" placeholder="Awarded Best Innovation Prize (2025)&#10;Published article on...">' + u.escapeHtml((cs.items || []).join('\n')) + '</textarea>' +
+      '</div>';
+    }).join('');
+
+    container.innerHTML =
+      '<div class="space-y-3.5">' +
+        deptBar +
+        sectionCard('personal', 'Personal Details', 'fa-id-card', personalBody, { missing: isFieldMissing('fullName') || isFieldMissing('email') }) +
+        orderedCardsHtml +
+        '<button type="button" id="btn-add-custom-section" class="w-full py-2.5 rounded-xl border border-dashed border-green-300 hover:border-pink-500/70 hover:bg-pink-100 text-xs font-bold text-pink-700 transition">' +
+          '<i class="fa-solid fa-plus-circle mr-1.5"></i> Add Custom Section (Awards, Publications, Volunteer...)' +
+        '</button>' +
+      '</div>';
+
+    // Clean bright mint surface for nested entry cards (instead of modal backdrop tint)
+    container.querySelectorAll('.bg-emerald-950\\/35').forEach(function (el) {
+      el.classList.remove('bg-emerald-950/35');
+      el.classList.add('bg-green-50');
+    });
+
+    bindContentEvents(container);
+  }
+
+  function bindContentEvents(root) {
+    // Department preset select
+    const deptSel = document.getElementById('editor-department-select');
+    if (deptSel) {
+      deptSel.addEventListener('change', function (e) {
+        switchDepartment(e.target.value);
+      });
+    }
+
+    const arrangeBtn = document.getElementById('btn-open-arrange');
+    if (arrangeBtn) {
+      arrangeBtn.addEventListener('click', openArrangeModal);
+    }
+
+    root.querySelectorAll('[data-move-sec]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        moveSection(btn.getAttribute('data-move-sec'), Number(btn.getAttribute('data-dir')));
+      });
+    });
+
+    const sampleBtn = document.getElementById('btn-load-sample-inline');
+    if (sampleBtn) {
+      sampleBtn.addEventListener('click', loadDepartmentSample);
+    }
+
+    // Collapse & visibility toggles
+    root.querySelectorAll('[data-collapse-sec]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const k = btn.getAttribute('data-collapse-sec');
+        state.collapsedSections[k] = !state.collapsedSections[k];
+        renderContentTab();
+      });
+    });
+
+    root.querySelectorAll('[data-toggle-vis]').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        const k = btn.getAttribute('data-toggle-vis');
+        state.resume.visibility[k] = state.resume.visibility[k] === false ? true : false;
+        saveResume();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+
+    // Personal inputs
+    root.querySelectorAll('[data-personal]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        const key = inp.getAttribute('data-personal');
+        state.resume.personal[key] = inp.value;
+        if (inp.value.trim()) inp.classList.remove('field-missing');
+        saveResume();
+        renderAutofillBanner();
+        debouncedPreview();
+      });
+    });
+
+    // Summary
+    const sumEl = document.getElementById('input-summary');
+    if (sumEl) {
+      sumEl.addEventListener('input', function () {
+        state.resume.summary = sumEl.value;
+        if (sumEl.value.trim()) sumEl.classList.remove('field-missing');
+        saveResume();
+        renderAutofillBanner();
+        debouncedPreview();
+      });
+    }
+
+    // Skills mode toggle & category bindings
+    function syncFlatFromGroups() {
+      const flat = [];
+      const seen = new Set();
+      (state.resume.skillGroups || []).forEach(function (g) {
+        (g.items || []).forEach(function (it) {
+          const clean = String(it || '').trim();
+          if (clean && !seen.has(clean.toLowerCase())) {
+            flat.push(clean);
+            seen.add(clean.toLowerCase());
+          }
+        });
+      });
+      state.resume.skills = flat;
+    }
+
+    root.querySelectorAll('[data-skill-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const nextMode = btn.getAttribute('data-skill-mode');
+        if (nextMode === 'grouped' && (!state.resume.skillGroups || !state.resume.skillGroups.length)) {
+          const deptObj = depts.getById(state.resume.department);
+          const defaultCat = (deptObj.skillCategories && deptObj.skillCategories[0]) || 'Core Skills';
+          state.resume.skillGroups = [{
+            id: u.uid('sg'),
+            category: defaultCat,
+            items: (state.resume.skills || []).slice()
+          }];
+        } else if (nextMode === 'flat' && state.resume.skillMode === 'grouped') {
+          syncFlatFromGroups();
+        }
+        state.resume.skillMode = nextMode;
+        saveResume();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+
+    const addCatBtn = document.getElementById('btn-add-skill-cat');
+    if (addCatBtn) {
+      addCatBtn.addEventListener('click', function () {
+        state.resume.skillGroups = state.resume.skillGroups || [];
+        state.resume.skillGroups.push({ id: u.uid('sg'), category: '', items: [] });
+        saveResume();
+        renderContentTab();
+      });
+    }
+
+    root.querySelectorAll('[data-quick-cat]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.resume.skillGroups = state.resume.skillGroups || [];
+        state.resume.skillGroups.push({ id: u.uid('sg'), category: btn.getAttribute('data-quick-cat'), items: [] });
+        saveResume();
+        renderContentTab();
+      });
+    });
+
+    root.querySelectorAll('[data-cat-title]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        const gIdx = Number(inp.getAttribute('data-cat-title'));
+        state.resume.skillGroups[gIdx].category = inp.value;
+        saveResume();
+        debouncedPreview();
+      });
+    });
+
+    root.querySelectorAll('[data-remove-cat]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const gIdx = Number(btn.getAttribute('data-remove-cat'));
+        const removed = state.resume.skillGroups.splice(gIdx, 1)[0];
+        syncFlatFromGroups();
+        saveResume();
+        renderAutofillBanner();
+        renderContentTab();
+        renderPreview();
+        if (removed && removed.category) {
+          u.toast('Removed category "' + removed.category + '"', 'info', 2000);
+        }
+      });
+    });
+
+    const addSkillsToCategory = function (gIdx) {
+      const inp = root.querySelector('[data-cat-input="' + gIdx + '"]');
+      if (!inp) return;
+      const val = inp.value.trim();
+      if (!val) return;
+      const grp = state.resume.skillGroups[gIdx];
+      grp.items = grp.items || [];
+      const existing = new Set(grp.items.map(function (s) { return s.toLowerCase(); }));
+      u.splitRespectingParens(val, ',').forEach(function (sk) {
+        const clean = sk.trim();
+        if (clean && !existing.has(clean.toLowerCase())) {
+          grp.items.push(clean);
+          existing.add(clean.toLowerCase());
+        }
+      });
+      syncFlatFromGroups();
+      inp.value = '';
+      saveResume();
+      renderAutofillBanner();
+      renderContentTab();
+      renderPreview();
+    };
+
+    root.querySelectorAll('[data-add-cat-skill]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        addSkillsToCategory(Number(btn.getAttribute('data-add-cat-skill')));
+      });
+    });
+    root.querySelectorAll('[data-cat-input]').forEach(function (inp) {
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addSkillsToCategory(Number(inp.getAttribute('data-cat-input')));
+        }
+      });
+    });
+    root.querySelectorAll('[data-remove-cat-skill]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const gIdx = Number(btn.getAttribute('data-remove-cat-skill'));
+        const sIdx = Number(btn.getAttribute('data-skill-idx'));
+        state.resume.skillGroups[gIdx].items.splice(sIdx, 1);
+        syncFlatFromGroups();
+        saveResume();
+        renderAutofillBanner();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+
+    // Flat skills add/remove/chips
+    const addSkillFromInput = function () {
+      const inp = document.getElementById('input-new-skill');
+      if (!inp) return;
+      const val = inp.value.trim();
+      if (!val) return;
+      const parts = u.splitRespectingParens(val, ',');
+      const existing = new Set(state.resume.skills.map(function (s) { return s.toLowerCase(); }));
+      parts.forEach(function (sk) {
+        if (sk && !existing.has(sk.toLowerCase())) {
+          state.resume.skills.push(sk);
+          existing.add(sk.toLowerCase());
+        }
+      });
+      inp.value = '';
+      saveResume();
+      renderAutofillBanner();
+      renderContentTab();
+      renderPreview();
+    };
+    const skillBtn = document.getElementById('btn-add-skill');
+    if (skillBtn) skillBtn.addEventListener('click', addSkillFromInput);
+    const skillInp = document.getElementById('input-new-skill');
+    if (skillInp) {
+      skillInp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addSkillFromInput();
+        }
+      });
+    }
+    root.querySelectorAll('[data-remove-skill]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.resume.skills.splice(Number(btn.getAttribute('data-remove-skill')), 1);
+        saveResume();
+        renderAutofillBanner();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+    root.querySelectorAll('[data-quick-skill]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const chip = btn.getAttribute('data-quick-skill');
+        state.resume.skills.push(chip);
+        saveResume();
+        renderAutofillBanner();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+
+    // Experience bindings
+    const addExp = document.getElementById('btn-add-exp');
+    if (addExp) {
+      addExp.addEventListener('click', function () {
+        state.resume.experience.push({ id: u.uid('exp'), title: '', company: '', location: '', startDate: '', endDate: '', bullets: [''] });
+        saveResume();
+        renderContentTab();
+        renderPreview();
+      });
+    }
+    root.querySelectorAll('[data-remove-exp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.resume.experience.splice(Number(btn.getAttribute('data-remove-exp')), 1);
+        saveResume();
+        renderAutofillBanner();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+    root.querySelectorAll('[data-exp]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        const idx = Number(inp.getAttribute('data-exp'));
+        const field = inp.getAttribute('data-field');
+        state.resume.experience[idx][field] = inp.value;
+        saveResume();
+        debouncedPreview();
+      });
+    });
+    root.querySelectorAll('[data-exp-bullets]').forEach(function (ta) {
+      ta.addEventListener('input', function () {
+        const idx = Number(ta.getAttribute('data-exp-bullets'));
+        state.resume.experience[idx].bullets = ta.value.split('\n');
+        saveResume();
+        debouncedPreview();
+      });
+    });
+
+    // Education bindings
+    const addEdu = document.getElementById('btn-add-edu');
+    if (addEdu) {
+      addEdu.addEventListener('click', function () {
+        state.resume.education.push({ id: u.uid('edu'), degree: '', institution: '', location: '', dateRange: '', grade: '' });
+        saveResume();
+        renderContentTab();
+        renderPreview();
+      });
+    }
+    root.querySelectorAll('[data-remove-edu]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.resume.education.splice(Number(btn.getAttribute('data-remove-edu')), 1);
+        saveResume();
+        renderAutofillBanner();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+    root.querySelectorAll('[data-edu]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        state.resume.education[Number(inp.getAttribute('data-edu'))][inp.getAttribute('data-field')] = inp.value;
+        saveResume();
+        debouncedPreview();
+      });
+    });
+
+    // Projects bindings
+    const addProj = document.getElementById('btn-add-proj');
+    if (addProj) {
+      addProj.addEventListener('click', function () {
+        state.resume.projects.push({ id: u.uid('prj'), title: '', tech: '', date: '', link: '', description: '' });
+        saveResume();
+        renderContentTab();
+        renderPreview();
+      });
+    }
+    root.querySelectorAll('[data-remove-proj]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.resume.projects.splice(Number(btn.getAttribute('data-remove-proj')), 1);
+        saveResume();
+        renderAutofillBanner();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+    root.querySelectorAll('[data-proj]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        state.resume.projects[Number(inp.getAttribute('data-proj'))][inp.getAttribute('data-field')] = inp.value;
+        saveResume();
+        debouncedPreview();
+      });
+    });
+
+    // Certifications bindings
+    const addCert = document.getElementById('btn-add-cert');
+    if (addCert) {
+      addCert.addEventListener('click', function () {
+        state.resume.certifications.push({ id: u.uid('cert'), name: '', issuer: '', year: '', credential: '', note: '' });
+        saveResume();
+        renderContentTab();
+        renderPreview();
+      });
+    }
+    root.querySelectorAll('[data-remove-cert]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.resume.certifications.splice(Number(btn.getAttribute('data-remove-cert')), 1);
+        saveResume();
+        renderAutofillBanner();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+    root.querySelectorAll('[data-cert]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        state.resume.certifications[Number(inp.getAttribute('data-cert'))][inp.getAttribute('data-field')] = inp.value;
+        saveResume();
+        debouncedPreview();
+      });
+    });
+
+    // Languages bindings
+    const addLang = document.getElementById('btn-add-lang');
+    if (addLang) {
+      addLang.addEventListener('click', function () {
+        state.resume.languages.push({ id: u.uid('lang'), name: '', level: 'Professional' });
+        saveResume();
+        renderContentTab();
+        renderPreview();
+      });
+    }
+    root.querySelectorAll('[data-quick-lang]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.resume.languages.push({ id: u.uid('lang'), name: btn.getAttribute('data-quick-lang'), level: 'Fluent' });
+        saveResume();
+        renderAutofillBanner();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+    root.querySelectorAll('[data-remove-lang]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.resume.languages.splice(Number(btn.getAttribute('data-remove-lang')), 1);
+        saveResume();
+        renderAutofillBanner();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+    root.querySelectorAll('[data-lang]').forEach(function (el) {
+      const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(evt, function () {
+        state.resume.languages[Number(el.getAttribute('data-lang'))][el.getAttribute('data-field')] = el.value;
+        saveResume();
+        debouncedPreview();
+      });
+    });
+
+    // Custom sections
+    const addCs = document.getElementById('btn-add-custom-section');
+    if (addCs) {
+      addCs.addEventListener('click', function () {
+        state.resume.customSections.push({
+          id: u.uid('cs'),
+          title: 'Awards & Achievements',
+          visible: true,
+          items: ['']
+        });
+        saveResume();
+        renderContentTab();
+        renderPreview();
+      });
+    }
+    root.querySelectorAll('[data-cs-title]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        state.resume.customSections[Number(inp.getAttribute('data-cs-title'))].title = inp.value;
+        saveResume();
+        debouncedPreview();
+      });
+    });
+    root.querySelectorAll('[data-cs-items]').forEach(function (ta) {
+      ta.addEventListener('input', function () {
+        state.resume.customSections[Number(ta.getAttribute('data-cs-items'))].items = ta.value.split('\n');
+        saveResume();
+        debouncedPreview();
+      });
+    });
+    root.querySelectorAll('[data-cs-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const cs = state.resume.customSections[Number(btn.getAttribute('data-cs-toggle'))];
+        cs.visible = cs.visible === false ? true : false;
+        saveResume();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+    root.querySelectorAll('[data-cs-remove]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.resume.customSections.splice(Number(btn.getAttribute('data-cs-remove')), 1);
+        saveResume();
+        renderContentTab();
+        renderPreview();
+      });
+    });
+  }
+
+  // ---------- TAB 2: SMART AUTO-FILL PARSER ----------
+  function renderImportTab() {
+    const container = document.getElementById('tab-import-panel');
+    if (!container) return;
+
+    container.innerHTML =
+      '<div class="space-y-4">' +
+        '<div id="resume-dropzone" class="border-2 border-dashed border-green-300 hover:border-emerald-600 rounded-2xl bg-green-50/90 p-7 text-center transition cursor-pointer">' +
+          '<div class="w-12 h-12 mx-auto rounded-xl bg-emerald-100 border border-emerald-300 flex items-center justify-center mb-3">' +
+            '<i class="fa-solid fa-cloud-arrow-up text-emerald-600 text-xl"></i>' +
+          '</div>' +
+          '<h3 class="text-sm font-bold text-emerald-950 mb-1">Upload Your Old Resume to Auto-Fill</h3>' +
+          '<p class="text-xs text-emerald-700 mb-3">Drag &amp; drop a <strong class="text-emerald-900">.PDF</strong>, <strong class="text-emerald-900">.DOCX</strong>, or <strong class="text-emerald-900">.TXT</strong> file — 100% client-side, free &amp; private.</p>' +
+          '<div class="flex items-center justify-center gap-2 flex-wrap">' +
+            '<label for="input-resume-file" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shadow-lg transition">' +
+              '<i class="fa-solid fa-folder-open mr-1.5"></i>Browse File' +
+            '</label>' +
+            '<button type="button" id="btn-open-paste-modal" class="px-4 py-2 rounded-lg bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs font-semibold transition">' +
+              '<i class="fa-solid fa-paste mr-1.5 text-amber-600"></i>Paste Resume Text' +
+            '</button>' +
+          '</div>' +
+          '<div class="mt-3.5 inline-flex items-center bg-green-50 border border-green-200 rounded-lg p-0.5 text-[11px]">' +
+            '<button type="button" data-import-mode="replace" class="px-2.5 py-1 rounded-md font-semibold transition ' + (state.importMode !== 'merge' ? 'bg-emerald-600 text-white shadow-sm' : 'text-emerald-800 hover:bg-green-100') + '">Replace All</button>' +
+            '<button type="button" data-import-mode="merge" class="px-2.5 py-1 rounded-md font-semibold transition ' + (state.importMode === 'merge' ? 'bg-emerald-600 text-white shadow-sm' : 'text-emerald-800 hover:bg-green-100') + '">Replace Only Detected Sections</button>' +
+          '</div>' +
+          '<input id="input-resume-file" type="file" accept=".pdf,.docx,.txt,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" />' +
+        '</div>' +
+
+        '<div id="parser-progress" class="hidden bg-emerald-50 border border-emerald-300 rounded-xl p-3.5 text-xs text-emerald-800 flex items-center gap-2.5">' +
+          '<i class="fa-solid fa-spinner fa-spin"></i><span>Extracting &amp; parsing resume with strict ATS rules...</span>' +
+        '</div>' +
+
+        '<div class="bg-white border border-green-200 rounded-xl p-4">' +
+          '<h4 class="text-xs font-bold text-emerald-900 mb-2.5 flex items-center gap-2"><i class="fa-solid fa-shield-check text-emerald-600"></i>Strict ATS Parsing Rules Built-In</h4>' +
+          '<ul class="space-y-2 text-[11px] text-emerald-700">' +
+            '<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i><span><strong class="text-emerald-900">Zero False Headers:</strong> Wrapped lowercase words (like <code>languages.</code> inside a project bullet) never break sections.</span></li>' +
+            '<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i><span><strong class="text-emerald-900">Parenthesis-Aware Inline Fields:</strong> Cleanly extracts <code>English (Fluent - Voice, Chat &amp; Email)</code> &amp; <code>Cert Name (Issuer, 2026)</code> inside <em>ADDITIONAL INFORMATION</em>.</span></li>' +
+            '<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i><span><strong class="text-emerald-900">Spoken Language Validator:</strong> Filters out programming languages, shift availability, and personal notes.</span></li>' +
+            '<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i><span><strong class="text-emerald-900">Flexible Date Ranges:</strong> Handles <code>2022-2026</code>, <code>06/2025-08/2025</code>, and <code>Jan 2022 – Present</code>.</span></li>' +
+            '<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i><span><strong class="text-emerald-900">Smart Highlighting:</strong> Unfilled fields glow amber with an <em>Auto-filled X/Y sections</em> banner.</span></li>' +
+          '</ul>' +
+        '</div>' +
+
+        '<div class="bg-green-50/80 border border-green-200 rounded-xl p-3.5 flex items-center justify-between gap-2">' +
+          '<div class="text-[11px] text-emerald-700"><strong class="text-emerald-900">Try the parser right now:</strong> Test with a tricky ATS resume containing wrapped text &amp; inline metadata.</div>' +
+          '<button type="button" id="btn-run-demo-parse" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-800 text-[11px] font-bold shrink-0 transition">Test Parser</button>' +
+        '</div>' +
+      '</div>';
+
+    const dropzone = document.getElementById('resume-dropzone');
+    const fileInput = document.getElementById('input-resume-file');
+    const pasteBtn = document.getElementById('btn-open-paste-modal');
+    const demoParseBtn = document.getElementById('btn-run-demo-parse');
+
+    if (pasteBtn) {
+      pasteBtn.addEventListener('click', function () {
+        document.getElementById('paste-modal').classList.remove('hidden');
+      });
+    }
+    if (demoParseBtn) {
+      demoParseBtn.addEventListener('click', function () {
+        applyParsedText(getAtsTestSampleText(), 'ATS Test Sample');
+      });
+    }
+    container.querySelectorAll('[data-import-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.importMode = btn.getAttribute('data-import-mode');
+        renderImportTab();
+      });
+    });
+    if (fileInput) {
+      fileInput.addEventListener('change', function (e) {
+        if (e.target.files && e.target.files[0]) {
+          handleFileUpload(e.target.files[0]);
+          e.target.value = '';
+        }
+      });
+    }
+    if (dropzone) {
+      dropzone.addEventListener('click', function (e) {
+        if (e.target.closest('button') || e.target.closest('label') || e.target.tagName === 'INPUT') return;
+        if (fileInput) fileInput.click();
+      });
+      ['dragenter', 'dragover'].forEach(function (ev) {
+        dropzone.addEventListener(ev, function (e) {
+          e.preventDefault();
+          dropzone.classList.add('rc-dropzone-active');
+        });
+      });
+      ['dragleave', 'drop'].forEach(function (ev) {
+        dropzone.addEventListener(ev, function (e) {
+          e.preventDefault();
+          dropzone.classList.remove('rc-dropzone-active');
+        });
+      });
+      dropzone.addEventListener('drop', function (e) {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFileUpload(e.dataTransfer.files[0]);
+        }
+      });
+    }
+  }
+
+  function getAtsTestSampleText() {
+    return [
+      'ROHIT DESHPANDE',
+      'Senior Operations & Analytics Specialist',
+      'rohit.deshpande@workmail.in | +91 98220 11234 | Pune, Maharashtra',
+      'linkedin.com/in/rohit-deshpande | github.com/rohitdeshpande',
+      '',
+      'PROFESSIONAL SUMMARY',
+      'Detail-focused analyst with 4+ years building customer support dashboards and automated reporting workflows across SaaS teams.',
+      '',
+      'TECHNICAL SKILLS',
+      'Analytics: SQL, Power BI, Tableau | Programming Languages: Python, JavaScript | Tools: Excel, Jira, HubSpot',
+      '',
+      'WORK EXPERIENCE',
+      'Senior Analytics Associate | BrightDesk Cloud | Jan 2022 – Present',
+      '• Built automated SLA dashboards tracking 14,000+ monthly tickets across voice, chat, and email queues.',
+      '• Collaborated with product squads to automate triage workflows across English and regional support',
+      'languages.',
+      '',
+      'Business Analyst Intern | FinPulse Labs | 06/2025-08/2025',
+      '• Reduced manual spreadsheet reconciliation time by 60% using SQL views.',
+      '',
+      'EDUCATION',
+      'B.Tech in Information Technology | MIT World Peace University | 2022-2026',
+      'CGPA: 8.4 / 10',
+      '',
+      'ADDITIONAL INFORMATION',
+      'Languages: English (Fluent - Voice, Chat & Email), Hindi (Native), Marathi (Professional)',
+      'Certifications: Google Data Analytics (Google, 2026), Lean Six Sigma Yellow Belt (ASQ, 2024)',
+      'Availability: Immediate joining, open to rotational shifts and relocation.'
+    ].join('\n');
+  }
+
+  async function handleFileUpload(file) {
+    const progress = document.getElementById('parser-progress');
+    if (progress) progress.classList.remove('hidden');
+    try {
+      const text = await parser.extractTextFromFile(file);
+      if (!text || !text.trim()) {
+        u.toast('No selectable text found (might be a scanned image PDF). Try Paste Resume Text.', 'warning', 4500);
+        return;
+      }
+      applyParsedText(text, file.name);
+    } catch (err) {
+      u.toast(err.message || 'Could not parse file.', 'error', 4000);
+    } finally {
+      if (progress) progress.classList.add('hidden');
+    }
+  }
+
+  function applyParsedText(rawText, sourceLabel) {
+    const res = parser.parseResumeText(rawText, state.resume.department);
+    const keepPhoto = state.resume.personal.photo;
+    const keepPhotoVis = state.resume.personal.photoVisible;
+    const keepPhotoShape = state.resume.personal.photoShape;
+
+    if (state.importMode === 'merge') {
+      const incoming = res.data;
+      Object.keys(incoming.personal).forEach(function (k) {
+        if (incoming.personal[k]) state.resume.personal[k] = incoming.personal[k];
+      });
+      if (incoming.summary && incoming.summary.trim()) state.resume.summary = incoming.summary;
+      if (incoming.skills && incoming.skills.length) {
+        state.resume.skills = incoming.skills;
+        state.resume.skillGroups = incoming.skillGroups || [];
+        state.resume.skillMode = incoming.skillMode || 'flat';
+      }
+      if (incoming.experience && incoming.experience.length) state.resume.experience = incoming.experience;
+      if (incoming.education && incoming.education.length) state.resume.education = incoming.education;
+      if (incoming.projects && incoming.projects.length) state.resume.projects = incoming.projects;
+      if (incoming.certifications && incoming.certifications.length) state.resume.certifications = incoming.certifications;
+      if (incoming.languages && incoming.languages.length) state.resume.languages = incoming.languages;
+      if (incoming.customSections && incoming.customSections.length) {
+        incoming.customSections.forEach(function (newCs) {
+          const existingIdx = state.resume.customSections.findIndex(function (oldCs) {
+            return String(oldCs.title || '').toLowerCase() === String(newCs.title || '').toLowerCase();
+          });
+          if (existingIdx !== -1) state.resume.customSections[existingIdx] = newCs;
+          else state.resume.customSections.push(newCs);
+        });
+      }
+      if (incoming.sectionOrder && incoming.sectionOrder.length) {
+        state.resume.sectionOrder = tpls.getOrderedSectionKeys(state.resume);
+      }
+    } else {
+      state.resume = res.data;
+    }
+
+    state.resume.personal.photo = keepPhoto || '';
+    state.resume.personal.photoVisible = keepPhotoVis !== false;
+    state.resume.personal.photoShape = keepPhotoShape || 'circle';
+
+    let autoMultiMsg = '';
+    if (res.report.detectedPages >= 2) {
+      state.design.autoFitOnePage = false;
+      saveDesign();
+      autoMultiMsg = ' Multi-Page mode ON (' + res.report.detectedPages + ' pages detected).';
+    }
+
+    state.missingHighlight = {
+      report: res.report
+    };
+
+    saveResume();
+    renderAutofillBanner();
+    switchTab('content');
+    renderPreview();
+
+    const customMsg = res.report.customSectionCount > 0 ? (' + ' + res.report.customSectionCount + ' custom ATS section' + (res.report.customSectionCount > 1 ? 's' : '')) : '';
+    u.toast('Auto-filled ' + res.report.filledCount + '/' + res.report.totalCount + ' sections' + customMsg + ' from ' + (sourceLabel || 'resume') + '.' + autoMultiMsg, 'success', 4800);
+  }
+
+  // ---------- TAB 3: 8 TEMPLATES GALLERY ----------
+  function templateThumbnailSvg(id, accent) {
+    const a = accent || '#16a34a';
+    switch (id) {
+      case 'modern-split':
+        return '<div class="w-full h-full flex bg-white"><div class="w-[34%] h-full bg-green-100 border-r border-green-200 p-1.5 flex flex-col items-center gap-1"><div class="w-5 h-5 rounded-full bg-emerald-500/40 mt-0.5"></div><div class="w-full h-1 bg-emerald-800/60 rounded"></div><div class="w-4/5 h-1 bg-emerald-700/35 rounded mt-1"></div><div class="w-full h-1 bg-emerald-700/25 rounded"></div><div class="w-full h-1.5 rounded mt-2" style="background:' + a + '"></div></div><div class="flex-1 p-2 space-y-1.5"><div class="w-1/2 h-1.5 rounded" style="background:' + a + '"></div><div class="w-full h-1 bg-green-200 rounded"></div><div class="w-5/6 h-1 bg-green-200 rounded"></div><div class="w-2/3 h-1.5 rounded mt-2" style="background:' + a + '"></div><div class="w-full h-1 bg-green-200 rounded"></div><div class="w-4/5 h-1 bg-green-200 rounded"></div></div></div>';
+      case 'creative-banner':
+        return '<div class="w-full h-full flex flex-col bg-white"><div class="h-[28%] w-full flex items-center gap-1.5 px-2" style="background:' + a + '"><div class="w-5 h-5 rounded-full bg-white/35 shrink-0"></div><div class="flex-1 space-y-1"><div class="w-2/3 h-1.5 bg-white rounded"></div><div class="w-1/2 h-1 bg-white/60 rounded"></div></div></div><div class="flex-1 flex p-2 gap-1.5"><div class="flex-1 space-y-1"><div class="w-1/2 h-1 rounded" style="background:' + a + '"></div><div class="w-full h-1 bg-green-200 rounded"></div><div class="w-5/6 h-1 bg-green-200 rounded"></div><div class="w-full h-1 bg-green-200 rounded mt-1"></div></div><div class="w-[32%] border-l border-green-200 pl-1.5 space-y-1"><div class="w-full h-1 rounded" style="background:' + a + '"></div><div class="w-4/5 h-1 bg-green-200 rounded"></div><div class="w-full h-1 bg-green-200 rounded"></div></div></div></div>';
+      case 'corporate-right':
+        return '<div class="w-full h-full flex bg-white"><div class="flex-1 p-2 space-y-1.5"><div class="w-3/4 h-2 bg-green-100 rounded"></div><div class="w-1/2 h-1 rounded" style="background:' + a + '"></div><div class="w-full h-px my-1" style="background:' + a + '"></div><div class="w-full h-1 bg-green-200 rounded"></div><div class="w-5/6 h-1 bg-green-200 rounded"></div><div class="w-full h-1 bg-green-200 rounded"></div></div><div class="w-[33%] h-full bg-green-50 border-l border-green-200 p-1.5 flex flex-col items-center gap-1"><div class="w-5 h-5 rounded-md bg-green-300 mt-0.5"></div><div class="w-full h-1 rounded mt-1" style="background:' + a + '"></div><div class="w-full h-1 bg-green-300 rounded"></div><div class="w-4/5 h-1 bg-green-300 rounded"></div></div></div>';
+      case 'elegant-portrait':
+        return '<div class="w-full h-full flex flex-col bg-white p-2"><div class="flex items-center justify-between pb-1.5 mb-1.5 border-b-2" style="border-color:' + a + '"><div class="flex-1 space-y-1"><div class="w-3/4 h-2 bg-white rounded"></div><div class="w-1/2 h-1 rounded" style="background:' + a + '"></div></div><div class="w-6 h-6 rounded-md bg-green-200 border shrink-0" style="border-color:' + a + '"></div></div><div class="space-y-1 flex-1"><div class="w-full h-1 bg-green-200 rounded"></div><div class="w-5/6 h-1 bg-green-200 rounded"></div><div class="grid grid-cols-2 gap-1.5 pt-1"><div class="h-6 bg-green-50 rounded"></div><div class="h-6 bg-green-50 rounded"></div></div></div></div>';
+      case 'classic-ats':
+        return '<div class="w-full h-full flex flex-col bg-white p-2.5"><div class="flex flex-col items-center pb-1.5 mb-1.5 border-b border-green-200 gap-0.5"><div class="w-2/3 h-2 bg-white rounded"></div><div class="w-1/2 h-1 bg-slate-400 rounded"></div></div><div class="space-y-1.5"><div class="w-1/3 h-1 bg-green-100 rounded"></div><div class="w-full h-1 bg-green-200 rounded"></div><div class="w-5/6 h-1 bg-green-200 rounded"></div><div class="w-1/3 h-1 bg-green-100 rounded mt-1"></div><div class="w-full h-1 bg-green-200 rounded"></div></div></div>';
+      case 'executive-serif':
+        return '<div class="w-full h-full flex flex-col bg-white p-2.5"><div class="w-8 h-1 rounded-full mx-auto mb-1" style="background:' + a + '"></div><div class="flex flex-col items-center pb-1.5 mb-1.5 border-b border-green-300 gap-0.5"><div class="w-3/4 h-2 bg-white rounded"></div><div class="w-1/2 h-1 rounded" style="background:' + a + '"></div></div><div class="w-1/3 h-1 rounded mx-auto mb-1" style="background:' + a + '"></div><div class="w-full h-1 bg-green-200 rounded mb-1"></div><div class="w-5/6 h-1 bg-green-200 rounded"></div></div>';
+      case 'minimalist-clean':
+        return '<div class="w-full h-full flex flex-col bg-white p-2.5"><div class="pl-1.5 mb-2 border-l-2 space-y-1" style="border-color:' + a + '"><div class="w-2/3 h-2 bg-white rounded"></div><div class="w-1/2 h-1 rounded" style="background:' + a + '"></div></div><div class="space-y-1.5"><div class="w-1/3 h-1 pl-1 border-l-2 bg-green-200" style="border-color:' + a + '"></div><div class="w-full h-1 bg-green-200 rounded"></div><div class="w-4/5 h-1 bg-green-200 rounded"></div><div class="w-full h-1 bg-green-200 rounded"></div></div></div>';
+      default:
+        return '<div class="w-full h-full flex flex-col bg-white p-2"><div class="flex justify-between pb-1 mb-1.5 border-b-2" style="border-color:' + a + '"><div class="w-1/2 space-y-1"><div class="w-full h-2 bg-white rounded"></div><div class="w-3/4 h-1 rounded" style="background:' + a + '"></div></div><div class="w-1/3 space-y-1"><div class="w-full h-1 bg-green-300 rounded"></div><div class="w-full h-1 bg-green-300 rounded"></div></div></div><div class="space-y-1"><div class="flex gap-1"><div class="w-6 h-2 rounded" style="background:' + a + ';opacity:0.25"></div><div class="w-7 h-2 rounded" style="background:' + a + ';opacity:0.25"></div></div><div class="w-full h-1 bg-green-200 rounded"></div><div class="w-5/6 h-1 bg-green-200 rounded"></div><div class="grid grid-cols-2 gap-1 pt-1"><div class="h-5 bg-green-50 rounded"></div><div class="h-5 bg-green-50 rounded"></div></div></div></div>';
+    }
+  }
+
+  function hasMeaningfulResumeData(r) {
+    if (!r) return false;
+    const hasName = Boolean(r.personal && r.personal.fullName && r.personal.fullName.trim());
+    const hasBody = Boolean(
+      (r.summary && r.summary.trim()) ||
+      (r.experience && r.experience.length) ||
+      (r.education && r.education.length) ||
+      (r.projects && r.projects.length) ||
+      (r.skills && r.skills.length) ||
+      (r.skillGroups && r.skillGroups.length)
+    );
+    return hasName && hasBody;
+  }
+
+  function scaleTemplateThumbnails() {
+    document.querySelectorAll('.rc-tpl-thumb-stage').forEach(function (stage) {
+      const scaler = stage.querySelector('.rc-tpl-thumb-scaler');
+      if (!scaler) return;
+      const w = stage.clientWidth;
+      if (w <= 0) return;
+      const s = w / 794;
+      scaler.style.transform = 'scale(' + s.toFixed(4) + ')';
+    });
+  }
+
+  function renderTemplatesTab() {
+    const container = document.getElementById('tab-templates-panel');
+    if (!container) return;
+
+    const filterBtns = [
+      { id: 'all', label: 'All (8)' },
+      { id: 'photo', label: 'With Photo (4)' },
+      { id: 'ats', label: 'ATS No-Photo (4)' }
+    ].map(function (f) {
+      const active = state.templateFilter === f.id;
+      return '<button type="button" data-tpl-filter="' + f.id + '" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ' +
+        (active ? 'bg-emerald-600 border-emerald-600 text-white shadow' : 'bg-white border-green-200 text-emerald-700 hover:text-emerald-900') + '">' + f.label + '</button>';
+    }).join('');
+
+    // Always fill gallery cards with real data (user's data if present, else department sample — never blank!)
+    const deptSample = depts.getById(state.resume.department).sample;
+    const usingUser = hasMeaningfulResumeData(state.resume);
+    const thumbData = usingUser ? state.resume : deptSample;
+    const thumbDesign = {
+      accent: state.design.accent,
+      font: state.design.font,
+      density: 'compact'
+    };
+
+    const filtered = tpls.LIST.filter(function (t) {
+      return state.templateFilter === 'all' || t.category === state.templateFilter;
+    });
+
+    const cards = filtered.map(function (t) {
+      const active = state.design.templateId === t.id;
+      const badgeCls = t.hasPhoto
+        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+        : 'bg-green-100 text-emerald-800 border border-green-300';
+      return '<button type="button" data-select-tpl="' + t.id + '" class="min-w-0 w-full text-left group bg-white border rounded-xl overflow-hidden transition hover:-translate-y-0.5 hover:shadow-md ' +
+        (active ? 'border-emerald-600 ring-2 ring-emerald-500/30' : 'border-green-200 hover:border-emerald-400') + '">' +
+        '<div class="p-2 bg-green-100/75 border-b border-green-200 relative">' +
+          '<div class="rc-tpl-thumb-stage">' +
+            '<div class="rc-tpl-thumb-scaler">' + tpls.render(t.id, thumbData, thumbDesign) + '</div>' +
+          '</div>' +
+          (active ? '<span class="absolute top-3 right-3 w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] flex items-center justify-center shadow-md z-10"><i class="fa-solid fa-check"></i></span>' : '') +
+        '</div>' +
+        '<div class="p-2.5 min-w-0">' +
+          '<div class="flex items-center justify-between gap-1.5 mb-0.5 min-w-0">' +
+            '<span class="text-xs font-bold text-emerald-950 truncate">' + u.escapeHtml(t.name) + '</span>' +
+            '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ' + badgeCls + '">' + (t.hasPhoto ? 'Photo' : 'ATS') + '</span>' +
+          '</div>' +
+          '<p class="text-[10px] text-emerald-700 leading-snug line-clamp-2">' + u.escapeHtml(t.description) + '</p>' +
+        '</div>' +
+      '</button>';
+    }).join('');
+
+    container.innerHTML =
+      '<div class="space-y-3.5 min-w-0">' +
+        '<div class="flex items-center justify-between gap-2 flex-wrap">' +
+          '<div class="flex items-center gap-1.5 flex-wrap">' + filterBtns + '</div>' +
+          '<span class="text-[10px] font-medium text-emerald-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5">' +
+            (usingUser ? 'Showing your data' : 'Showing sample data') +
+          '</span>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">' + cards + '</div>' +
+        '<p class="text-[11px] text-emerald-700 bg-green-50/90 border border-green-200 rounded-xl p-3">' +
+          '<i class="fa-solid fa-circle-info text-emerald-600 mr-1.5"></i>' +
+          'Visual <strong class="text-emerald-900">With Photo</strong> templates render language proficiency progress bars. <strong class="text-emerald-900">ATS No-Photo</strong> templates render clean scannable badges.' +
+        '</p>' +
+      '</div>';
+
+    // Fit scaled mini A4 resumes cleanly inside each card
+    requestAnimationFrame(scaleTemplateThumbnails);
+    setTimeout(scaleTemplateThumbnails, 80);
+
+    container.querySelectorAll('[data-tpl-filter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.templateFilter = btn.getAttribute('data-tpl-filter');
+        renderTemplatesTab();
+      });
+    });
+    container.querySelectorAll('[data-select-tpl]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.design.templateId = btn.getAttribute('data-select-tpl');
+        saveDesign();
+        renderTemplatesTab();
+        renderPreview();
+      });
+    });
+  }
+
+  // ---------- TAB 4: DESIGN & PROFILE PHOTO ----------
+  function renderDesignTab() {
+    const container = document.getElementById('tab-design-panel');
+    if (!container) return;
+    const p = state.resume.personal;
+
+    const swatches = cfg.ACCENT_SWATCHES.map(function (sw) {
+      const active = state.design.accent.toLowerCase() === sw.hex.toLowerCase();
+      return '<button type="button" data-accent="' + sw.hex + '" title="' + sw.name + '" class="w-8 h-8 rounded-full border-2 transition hover:scale-110 ' +
+        (active ? 'border-white ring-2 ring-emerald-500/50 scale-105' : 'border-green-300') + '" style="background:' + sw.hex + '"></button>';
+    }).join('');
+
+    const fontBtns = cfg.FONTS.map(function (f) {
+      const active = state.design.font === f.id;
+      return '<button type="button" data-font="' + f.id + '" class="p-2.5 rounded-xl border text-left transition ' +
+        (active ? 'bg-emerald-100 border-emerald-600 text-emerald-950' : 'bg-green-50 border-green-200 text-emerald-800 hover:border-green-400') + '">' +
+        '<div class="text-sm font-bold" style="font-family:' + f.family + ';">' + u.escapeHtml(f.label) + '</div>' +
+        '<div class="text-[10px] text-emerald-700">' + u.escapeHtml(f.style) + '</div>' +
+      '</button>';
+    }).join('');
+
+    const densityBtns = cfg.DENSITIES.map(function (d) {
+      const active = state.design.density === d.id;
+      return '<button type="button" data-density="' + d.id + '" class="flex-1 py-2 rounded-lg border text-xs font-semibold transition ' +
+        (active ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-green-50 border-green-200 text-emerald-800 hover:border-green-400') + '">' + u.escapeHtml(d.label) + '</button>';
+    }).join('');
+
+    const shapes = [
+      { id: 'circle', label: 'Circle', cls: 'rounded-full' },
+      { id: 'rounded', label: 'Rounded', cls: 'rounded-xl' },
+      { id: 'square', label: 'Sharp', cls: 'rounded-none' }
+    ].map(function (s) {
+      const active = (p.photoShape || 'circle') === s.id;
+      return '<button type="button" data-photo-shape="' + s.id + '" class="flex-1 py-2 rounded-lg border text-xs font-semibold transition flex items-center justify-center gap-1.5 ' +
+        (active ? 'bg-emerald-600 border-emerald-600 text-white' : 'bg-green-50 border-green-200 text-emerald-800 hover:border-green-400') + '">' +
+        '<span class="w-3.5 h-3.5 border-2 border-current inline-block ' + s.cls + '"></span>' + s.label +
+      '</button>';
+    }).join('');
+
+    const previewAvatar = p.photo
+      ? '<img src="' + p.photo + '" alt="Profile" class="w-16 h-16 object-cover border-2 border-emerald-600 ' + (p.photoShape === 'square' ? 'rounded-none' : (p.photoShape === 'rounded' ? 'rounded-xl' : 'rounded-full')) + '" />'
+      : '<div class="w-16 h-16 flex items-center justify-center font-extrabold text-lg text-white border-2 border-emerald-400 ' + (p.photoShape === 'square' ? 'rounded-none' : (p.photoShape === 'rounded' ? 'rounded-xl' : 'rounded-full')) + '" style="background:' + state.design.accent + ';">' + u.escapeHtml(u.getInitials(p.fullName)) + '</div>';
+
+    container.innerHTML =
+      '<div class="space-y-4">' +
+        // Profile Photo Card
+        '<div class="bg-white border border-green-200 rounded-xl p-4">' +
+          '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3"><i class="fa-solid fa-camera text-emerald-600 mr-1.5"></i>Profile Photo Controls</h3>' +
+          '<div class="flex items-center gap-4 mb-3.5">' +
+            previewAvatar +
+            '<div class="space-y-2 flex-1">' +
+              '<div class="flex items-center gap-2 flex-wrap">' +
+                '<label for="input-photo-upload" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer transition">' +
+                  '<i class="fa-solid fa-upload mr-1.5"></i>Upload Photo' +
+                '</label>' +
+                (p.photo ? '<button type="button" id="btn-remove-photo" class="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 border border-rose-300 text-rose-700 text-xs font-semibold">Remove</button>' : '') +
+              '</div>' +
+              '<input id="input-photo-upload" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />' +
+              '<p class="text-[10px] text-emerald-700">JPG, PNG, or WebP. Automatically falls back to your clean initials avatar.</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="mb-3">' +
+            '<label class="rc-label">Frame Shape</label>' +
+            '<div class="flex gap-2">' + shapes + '</div>' +
+          '</div>' +
+          '<label class="inline-flex items-center gap-2 cursor-pointer select-none">' +
+            '<input id="toggle-photo-visible" type="checkbox" class="sr-only peer"' + (p.photoVisible !== false ? ' checked' : '') + ' />' +
+            '<div class="relative w-9 h-5 bg-green-200 rounded-full peer peer-checked:bg-emerald-600 transition-colors after:content-[\'\'] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-transform peer-checked:after:translate-x-4"></div>' +
+            '<span class="text-xs text-emerald-900 font-medium">Show Photo / Avatar on Photo Templates</span>' +
+          '</label>' +
+        '</div>' +
+
+        // Accent Color
+        '<div class="bg-white border border-green-200 rounded-xl p-4">' +
+          '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3"><i class="fa-solid fa-droplet text-pink-600 mr-1.5"></i>Accent Color</h3>' +
+          '<div class="flex items-center gap-2 flex-wrap mb-3">' + swatches + '</div>' +
+          '<div class="flex items-center gap-2.5">' +
+            '<input id="input-accent-picker" type="color" value="' + u.escapeHtml(state.design.accent) + '" class="w-9 h-9 rounded-lg border border-green-300 bg-transparent cursor-pointer" />' +
+            '<input id="input-accent-hex" class="rc-input w-28 font-mono uppercase" value="' + u.escapeHtml(state.design.accent) + '" />' +
+            '<span class="text-[11px] text-emerald-700">Custom brand color</span>' +
+          '</div>' +
+        '</div>' +
+
+        // Typography
+        '<div class="bg-white border border-green-200 rounded-xl p-4">' +
+          '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3"><i class="fa-solid fa-font text-sky-600 mr-1.5"></i>Typography (4 Fonts)</h3>' +
+          '<div class="grid grid-cols-2 gap-2.5">' + fontBtns + '</div>' +
+        '</div>' +
+
+        // Spacing Density
+        '<div class="bg-white border border-green-200 rounded-xl p-4">' +
+          '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3"><i class="fa-solid fa-arrows-up-down text-emerald-600 mr-1.5"></i>Spacing Density</h3>' +
+          '<div class="flex gap-2">' + densityBtns + '</div>' +
+        '</div>' +
+      '</div>';
+
+    // Bind events
+    const photoInput = document.getElementById('input-photo-upload');
+    if (photoInput) {
+      photoInput.addEventListener('change', function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        handlePhotoUpload(file);
+        e.target.value = '';
+      });
+    }
+    const rmPhoto = document.getElementById('btn-remove-photo');
+    if (rmPhoto) {
+      rmPhoto.addEventListener('click', function () {
+        state.resume.personal.photo = '';
+        saveResume();
+        renderDesignTab();
+        renderPreview();
+      });
+    }
+    const visToggle = document.getElementById('toggle-photo-visible');
+    if (visToggle) {
+      visToggle.addEventListener('change', function (e) {
+        state.resume.personal.photoVisible = e.target.checked;
+        saveResume();
+        renderPreview();
+      });
+    }
+    container.querySelectorAll('[data-photo-shape]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.resume.personal.photoShape = btn.getAttribute('data-photo-shape');
+        saveResume();
+        renderDesignTab();
+        renderPreview();
+      });
+    });
+    container.querySelectorAll('[data-accent]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.design.accent = btn.getAttribute('data-accent');
+        saveDesign();
+        renderDesignTab();
+        renderPreview();
+      });
+    });
+    const picker = document.getElementById('input-accent-picker');
+    if (picker) {
+      picker.addEventListener('input', function (e) {
+        state.design.accent = e.target.value;
+        const hexInp = document.getElementById('input-accent-hex');
+        if (hexInp) hexInp.value = e.target.value;
+        saveDesign();
+        debouncedPreview();
+      });
+    }
+    const hexInp = document.getElementById('input-accent-hex');
+    if (hexInp) {
+      hexInp.addEventListener('input', function (e) {
+        if (/^#[0-9a-fA-F]{6}$/.test(e.target.value)) {
+          state.design.accent = e.target.value;
+          saveDesign();
+          debouncedPreview();
+        }
+      });
+    }
+    container.querySelectorAll('[data-font]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.design.font = btn.getAttribute('data-font');
+        saveDesign();
+        renderDesignTab();
+        renderPreview();
+      });
+    });
+    container.querySelectorAll('[data-density]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.design.density = btn.getAttribute('data-density');
+        saveDesign();
+        renderDesignTab();
+        renderPreview();
+      });
+    });
+  }
+
+  function handlePhotoUpload(file) {
+    if (!/^image\/(jpeg|jpg|png|webp)$/i.test(file.type)) {
+      u.toast('Please upload a JPG, PNG, or WebP image.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      // Compress via canvas so Base64 stays lightweight for localStorage & PDF
+      const img = new Image();
+      img.onload = function () {
+        const max = 420;
+        let w = img.width;
+        let h = img.height;
+        if (w > max || h > max) {
+          if (w > h) { h = Math.round(h * max / w); w = max; }
+          else { w = Math.round(w * max / h); h = max; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        state.resume.personal.photo = canvas.toDataURL('image/jpeg', 0.88);
+        state.resume.personal.photoVisible = true;
+        saveResume();
+        renderDesignTab();
+        renderPreview();
+        u.toast('Profile photo updated!', 'success');
+      };
+      img.onerror = function () {
+        u.toast('Could not decode image file.', 'error');
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ---------- Department Switching & Sample Data ----------
+  function switchDepartment(deptId) {
+    const dept = depts.getById(deptId);
+    state.resume.department = dept.id;
+    state.design.accent = dept.accent;
+    saveResume();
+    saveDesign();
+    renderHeaderDeptSelect();
+    if (state.activeTab === 'content') renderContentTab();
+    if (state.activeTab === 'design') renderDesignTab();
+    renderPreview();
+    u.toast('Switched preset to ' + dept.name, 'info');
+  }
+
+  function loadDepartmentSample() {
+    const dept = depts.getById(state.resume.department);
+    const keepPhoto = state.resume.personal.photo;
+    state.resume = u.deepClone(dept.sample);
+    state.resume.personal.photo = keepPhoto || '';
+    state.resume.visibility = depts.emptyResume(dept.id).visibility;
+    state.design.accent = dept.accent;
+    state.missingHighlight = null;
+    saveResume();
+    saveDesign();
+    renderAutofillBanner();
+    renderHeaderDeptSelect();
+    switchTab('content');
+    renderPreview();
+    u.toast('Loaded sample resume for ' + dept.shortName, 'success');
+  }
+
+  // ---------- Direct A4 PDF Export (html2pdf.js 1:1 Clone) ----------
+  function handleBlockedExport() {
+    const user = auth.getCurrentUser();
+    if (!user) {
+      openAuthModal('signin', 'Sign in first to unlock clean, watermark-free A4 PDF downloads.');
+    } else {
+      openPricingModal();
+    }
+  }
+
+  async function downloadPdf() {
+    if (!auth.canDownloadPdf()) {
+      handleBlockedExport();
+      return;
+    }
+
+    const filename = u.slugifyFilename(state.resume.personal.fullName || 'ResumeCraft');
+    const btn = document.getElementById('btn-download-pdf');
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span class="hidden sm:inline">Generating...</span>';
+    }
+
+    try {
+      // PRIMARY: Native vector jsPDF — 100% text-selectable, ATS-scannable & REAL clickable links!
+      if (global.RC.pdf && global.RC.pdf.isAvailable()) {
+        const result = global.RC.pdf.generateAndSave(
+          state.design.templateId,
+          state.resume,
+          state.design,
+          filename
+        );
+        auth.recordDownload();
+        updateAuthUI();
+        const pgTxt = result.pages > 1 ? (' (' + result.pages + ' pages)') : ' (1 page)';
+        u.toast('Downloaded selectable PDF' + pgTxt + ': ' + filename, 'success', 4000);
+        return;
+      }
+
+      throw new Error('PDF engine (jsPDF) failed to load. Check internet connection and refresh.');
+    } catch (err) {
+      console.error('PDF Export Error:', err);
+      const msg = (err && err.message) ? ('PDF failed: ' + err.message) : 'PDF generation failed. Please try again.';
+      u.toast(msg, 'error', 5000);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+  }
+
+  // ---------- Workspace Utilities ----------
+  function saveJsonBackup() {
+    const payload = {
+      app: cfg.APP_NAME,
+      version: cfg.VERSION,
+      exportedAt: new Date().toISOString(),
+      resume: state.resume,
+      design: state.design
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = (state.resume.personal.fullName || 'ResumeCraft').replace(/\s+/g, '_') + '_backup.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    u.toast('JSON backup saved!', 'success');
+  }
+
+  function loadJsonBackup(file) {
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        const parsed = JSON.parse(String(e.target.result || '{}'));
+        if (parsed.resume && parsed.resume.personal) {
+          state.resume = parsed.resume;
+          if (parsed.design) state.design = Object.assign({}, state.design, parsed.design);
+          saveResume();
+          saveDesign();
+          state.missingHighlight = null;
+          renderAutofillBanner();
+          renderHeaderDeptSelect();
+          switchTab('content');
+          renderPreview();
+          u.toast('JSON backup restored!', 'success');
+        } else {
+          u.toast('Invalid ResumeCraft JSON backup file.', 'error');
+        }
+      } catch (err) {
+        u.toast('Could not read JSON file.', 'error');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  async function exportSourceZip() {
+    if (!global.JSZip) {
+      u.toast('JSZip failed to load.', 'error');
+      return;
+    }
+    const zip = new global.JSZip();
+    const files = [
+      'index.html', 'README.md', '.env.example', '.gitignore',
+      'netlify.toml', 'vercel.json', 'assets/favicon.svg',
+      'docs/ARCHITECTURE.md',
+      'src/styles/styles.css',
+      'src/js/core/config.js', 'src/js/core/utils.js',
+      'src/js/data/departments.js',
+      'src/js/features/parser.js', 'src/js/features/templates.js',
+      'src/js/features/pdf-export.js', 'src/js/features/spellcheck.js',
+      'src/js/services/auth.js', 'src/js/services/security.js',
+      'src/js/services/admin.js', 'src/js/app.js',
+      'backend/firestore.rules',
+      'backend/api/create-order.js', 'backend/api/verify-payment.js',
+      'backend/api/razorpay-webhook.js'
+    ];
+    let fetched = 0;
+    for (let i = 0; i < files.length; i++) {
+      try {
+        const res = await fetch(files[i]);
+        if (res.ok) {
+          zip.file(files[i], await res.text());
+          fetched++;
+        }
+      } catch (err) {}
+    }
+    if (fetched === 0) {
+      u.toast('Serve over HTTP (Live Server / Netlify / Vercel) to package project source files.', 'warning', 4500);
+      return;
+    }
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'ResumeCraft-Pro-Source.zip';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    u.toast('Packaged ' + fetched + ' project files into ResumeCraft-Pro-Source.zip!', 'success');
+  }
+
+  // ---------- Auth Modal ----------
+  function openAuthModal(mode, hint) {
+    state.authModalMode = mode || 'signin';
+    state.authModalHint = hint || '';
+    renderAuthModal();
+    document.getElementById('auth-modal').classList.remove('hidden');
+  }
+
+  function renderAuthModal() {
+    const body = document.getElementById('auth-modal-body');
+    const titleEl = document.getElementById('auth-modal-title');
+    const subEl = document.getElementById('auth-modal-subtitle');
+    if (!body) return;
+
+    const user = auth.getCurrentUser();
+    if (user) {
+      const st = auth.getStatusLabel(user);
+      titleEl.textContent = 'Your Account';
+      subEl.textContent = 'Manage your session and subscription status.';
+      body.innerHTML =
+        '<div class="bg-green-50 border border-green-200 rounded-xl p-4 mb-4 flex items-center gap-3">' +
+          '<div class="w-11 h-11 rounded-full bg-emerald-600 flex items-center justify-center font-extrabold text-sm text-white shrink-0">' + u.escapeHtml(u.getInitials(user.name)) + '</div>' +
+          '<div class="min-w-0 flex-1">' +
+            '<div class="font-bold text-sm text-emerald-950 truncate">' + u.escapeHtml(user.name) + '</div>' +
+            '<div class="text-xs text-emerald-700 truncate">' + u.escapeHtml(user.email) + '</div>' +
+            '<div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold">' + u.escapeHtml(st.text) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-2 gap-2.5 mb-3.5">' +
+          '<div class="bg-green-50 border border-green-200 rounded-lg p-3"><div class="text-[10px] text-emerald-700">Downloads</div><div class="text-lg font-extrabold text-emerald-950">' + Number(user.downloads || 0) + '</div></div>' +
+          '<div class="bg-green-50 border border-green-200 rounded-lg p-3"><div class="text-[10px] text-emerald-700">PDF Credits</div><div class="text-lg font-extrabold text-emerald-950">' + (user.role === 'admin' || auth.isSubscriptionActive(user) ? '∞' : Number(user.credits || 0)) + '</div></div>' +
+        '</div>' +
+        '<div class="bg-green-50 border border-green-200 rounded-xl p-3 mb-4">' +
+          '<label class="rc-label mb-1.5"><span class="flex items-center gap-1.5"><i class="fa-solid fa-ticket text-emerald-600"></i>Apply Access Token</span><span class="text-[10px] font-normal text-emerald-700">1 Resume Only</span></label>' +
+          '<div class="flex gap-2">' +
+            '<input id="acc-token-input" class="rc-input font-mono uppercase text-xs py-1.5 flex-1" placeholder="e.g. WELCOME-1PDF" />' +
+            '<button type="button" id="btn-acc-apply-token" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0">Apply</button>' +
+          '</div>' +
+          '<div id="acc-token-msg" class="hidden text-[11px] mt-1.5 font-medium"></div>' +
+        '</div>' +
+        '<div class="flex flex-col gap-2">' +
+          (!auth.isSubscriptionActive(user) && user.role !== 'admin'
+            ? '<button type="button" id="btn-acc-upgrade" class="w-full py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold transition"><i class="fa-solid fa-crown mr-1.5"></i>Upgrade to Pro</button>'
+            : '') +
+          (user.role === 'admin'
+            ? '<button type="button" id="btn-acc-admin" class="w-full py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition"><i class="fa-solid fa-gauge-high mr-1.5"></i>Open Admin Dashboard</button>'
+            : '') +
+          '<button type="button" id="btn-acc-logout" class="w-full py-2 rounded-lg bg-green-100 hover:bg-rose-100 border border-green-300 hover:border-rose-300 text-xs font-semibold text-emerald-900 transition"><i class="fa-solid fa-right-from-bracket mr-1.5"></i>Sign Out</button>' +
+        '</div>';
+
+      const applyAccTok = document.getElementById('btn-acc-apply-token');
+      if (applyAccTok) {
+        applyAccTok.addEventListener('click', function () {
+          const inp = document.getElementById('acc-token-input');
+          const msg = document.getElementById('acc-token-msg');
+          const res = auth.redeemToken(inp ? inp.value : '');
+          if (!res.ok) {
+            msg.className = 'text-[11px] mt-1.5 font-medium text-rose-600';
+            msg.textContent = res.error;
+            msg.classList.remove('hidden');
+            return;
+          }
+          u.toast('Token applied! Unlocked ' + res.benefit + '.', 'success', 4200);
+          renderAuthModal();
+          updateAuthUI();
+        });
+      }
+      const upBtn = document.getElementById('btn-acc-upgrade');
+      if (upBtn) upBtn.addEventListener('click', function () {
+        document.getElementById('auth-modal').classList.add('hidden');
+        openPricingModal();
+      });
+      const adBtn = document.getElementById('btn-acc-admin');
+      if (adBtn) adBtn.addEventListener('click', function () {
+        document.getElementById('auth-modal').classList.add('hidden');
+        admin.open();
+      });
+      document.getElementById('btn-acc-logout').addEventListener('click', function () {
+        auth.logout();
+        document.getElementById('auth-modal').classList.add('hidden');
+        u.toast('Signed out. Preview protection re-enabled.', 'info');
+      });
+      return;
+    }
+
+    const isSignup = state.authModalMode === 'signup';
+    titleEl.textContent = isSignup ? 'Create Your Account' : 'Sign in to ResumeCraft Pro';
+    subEl.textContent = state.authModalHint || 'Sync your resumes and unlock watermark-free A4 PDF downloads.';
+
+    body.innerHTML =
+      '<button type="button" id="btn-google-auth" class="w-full py-2.5 rounded-lg bg-white hover:bg-green-50 text-slate-900 border border-green-300 text-xs font-bold flex items-center justify-center gap-2 shadow transition mb-3">' +
+        '<i class="fa-brands fa-google text-rose-500"></i> Continue with Google' +
+      '</button>' +
+      '<div class="relative flex items-center my-3">' +
+        '<div class="flex-1 border-t border-green-200"></div>' +
+        '<span class="px-3 text-[10px] uppercase tracking-wider text-emerald-600/80">or with email</span>' +
+        '<div class="flex-1 border-t border-green-200"></div>' +
+      '</div>' +
+      '<div id="auth-error" class="hidden mb-3 px-3 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-xs"></div>' +
+      '<form id="auth-form" class="space-y-3">' +
+        (isSignup ? '<div><label class="rc-label">Full Name</label><input id="auth-name" class="rc-input" placeholder="e.g. Aarav Sharma" required /></div>' : '') +
+        '<div><label class="rc-label">Email Address</label><input id="auth-email" type="email" class="rc-input" placeholder="you@email.com" required /></div>' +
+        '<div><label class="rc-label">Password</label><input id="auth-pass" type="password" class="rc-input" placeholder="••••••••" required /></div>' +
+        '<button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg transition">' + (isSignup ? 'Create Account' : 'Sign In') + '</button>' +
+      '</form>' +
+      '<div class="text-center mt-3.5 text-xs text-emerald-700">' +
+        (isSignup
+          ? 'Already have an account? <button type="button" id="btn-switch-auth" class="text-emerald-600 font-semibold hover:underline">Sign In</button>'
+          : 'New to ResumeCraft Pro? <button type="button" id="btn-switch-auth" class="text-emerald-600 font-semibold hover:underline">Create Account</button>') +
+      '</div>' +
+      '<div class="mt-3.5 pt-3 border-t border-green-200">' +
+        '<label class="rc-label mb-1.5"><span class="flex items-center gap-1.5"><i class="fa-solid fa-ticket text-emerald-600"></i>Have an Access Token?</span><span class="text-[10px] font-normal text-emerald-700">1 Resume Free</span></label>' +
+        '<div class="flex gap-2">' +
+          '<input id="auth-token-input" class="rc-input font-mono uppercase text-xs py-1.5 flex-1" value="' + u.escapeHtml(state.pendingTokenCode || '') + '" placeholder="e.g. WELCOME-1PDF" />' +
+          '<button type="button" id="btn-auth-apply-token" class="px-3 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-800 text-xs font-bold shrink-0">Apply</button>' +
+        '</div>' +
+        '<div id="auth-token-msg" class="' + (state.pendingTokenCode ? 'text-[11px] mt-1.5 font-medium text-emerald-700' : 'hidden text-[11px] mt-1.5 font-medium') + '">' +
+          (state.pendingTokenCode ? ('Token ' + u.escapeHtml(state.pendingTokenCode) + ' ready — sign in above to activate it!') : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="mt-3 pt-3 border-t border-green-200 text-[10px] text-emerald-700 flex items-center justify-between gap-2">' +
+        '<span><i class="fa-solid fa-key text-amber-600 mr-1"></i>Demo Admin: <code>admin@resumecraft.pro</code> / <code>Admin@123</code></span>' +
+        '<button type="button" id="btn-autofill-admin" class="text-amber-700 hover:underline font-semibold shrink-0">Fill</button>' +
+      '</div>';
+
+    document.getElementById('btn-switch-auth').addEventListener('click', function () {
+      state.authModalMode = isSignup ? 'signin' : 'signup';
+      renderAuthModal();
+    });
+
+    document.getElementById('btn-autofill-admin').addEventListener('click', function () {
+      if (state.authModalMode === 'signup') {
+        state.authModalMode = 'signin';
+        renderAuthModal();
+      }
+      document.getElementById('auth-email').value = 'admin@resumecraft.pro';
+      document.getElementById('auth-pass').value = 'Admin@123';
+    });
+
+    const applyGuestTok = document.getElementById('btn-auth-apply-token');
+    if (applyGuestTok) {
+      applyGuestTok.addEventListener('click', function () {
+        const inp = document.getElementById('auth-token-input');
+        const msg = document.getElementById('auth-token-msg');
+        const code = (inp ? inp.value : '').trim().toUpperCase();
+        const check = auth.validateTokenForRedeem(code, null);
+        if (!check.ok) {
+          state.pendingTokenCode = '';
+          msg.className = 'text-[11px] mt-1.5 font-medium text-rose-600';
+          msg.textContent = check.error;
+          msg.classList.remove('hidden');
+          return;
+        }
+        state.pendingTokenCode = check.token.code;
+        msg.className = 'text-[11px] mt-1.5 font-medium text-emerald-700';
+        msg.textContent = 'Valid token (' + auth.getTokenBenefitText(check.token) + ')! Now sign in or create an account above to activate it.';
+        msg.classList.remove('hidden');
+        u.toast('Token verified! Sign in above to activate.', 'success', 3000);
+      });
+    }
+
+    function tryRedeemPendingToken() {
+      const inp = document.getElementById('auth-token-input');
+      const code = state.pendingTokenCode || (inp ? inp.value.trim() : '');
+      state.pendingTokenCode = '';
+      if (!code) return;
+      const tRes = auth.redeemToken(code);
+      if (tRes.ok) {
+        u.toast('Token ' + tRes.token.code + ' activated! Unlocked ' + tRes.benefit + '.', 'success', 4800);
+      } else {
+        u.toast('Token error: ' + tRes.error, 'warning', 4200);
+      }
+    }
+
+    document.getElementById('btn-google-auth').addEventListener('click', function () {
+      const res = auth.continueWithGoogle('demo.google@resumecraft.pro', 'Google Demo User');
+      if (res.ok) {
+        tryRedeemPendingToken();
+        document.getElementById('auth-modal').classList.add('hidden');
+        u.toast('Signed in with Google as ' + res.user.email, 'success');
+      }
+    });
+
+    document.getElementById('auth-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const errBox = document.getElementById('auth-error');
+      const email = document.getElementById('auth-email').value;
+      const pass = document.getElementById('auth-pass').value;
+      let res;
+      if (isSignup) {
+        const name = document.getElementById('auth-name').value;
+        res = auth.signupWithEmail(name, email, pass);
+      } else {
+        res = auth.loginWithEmail(email, pass);
+      }
+      if (!res.ok) {
+        errBox.textContent = res.error;
+        errBox.classList.remove('hidden');
+        return;
+      }
+      tryRedeemPendingToken();
+      document.getElementById('auth-modal').classList.add('hidden');
+      u.toast('Welcome, ' + res.user.name + '!', 'success');
+    });
+  }
+
+  // ---------- Subscription & Checkout Modal ----------
+  function openPricingModal() {
+    state.checkoutPlanId = null;
+    renderPricingModal();
+    document.getElementById('pricing-modal').classList.remove('hidden');
+  }
+
+  function renderPricingModal() {
+    const body = document.getElementById('pricing-modal-body');
+    if (!body) return;
+
+    if (state.checkoutPlanId) {
+      const plan = cfg.PLANS.find(function (p) { return p.id === state.checkoutPlanId; });
+      if (!plan) return;
+      const isUpi = state.paymentMethod === 'upi';
+
+      body.innerHTML =
+        '<button type="button" id="btn-back-plans" class="text-xs text-emerald-700 hover:text-emerald-950 mb-4 inline-flex items-center gap-1.5"><i class="fa-solid fa-arrow-left"></i> Back to Plans</button>' +
+        '<div class="grid grid-cols-1 md:grid-cols-5 gap-5">' +
+          '<div class="md:col-span-2 bg-green-50 border border-green-200 rounded-xl p-4 h-fit">' +
+            '<div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-1">Order Summary</div>' +
+            '<div class="text-base font-extrabold text-emerald-950">' + u.escapeHtml(plan.name) + '</div>' +
+            '<p class="text-[11px] text-emerald-700 mt-1 mb-4">' + u.escapeHtml(plan.tagline) + '</p>' +
+            '<div class="border-t border-green-200 pt-3 flex items-baseline justify-between">' +
+              '<span class="text-xs text-emerald-700">Total Payable</span>' +
+              '<span class="text-2xl font-extrabold text-emerald-950">' + u.formatCurrency(plan.price, plan.currency) + '</span>' +
+            '</div>' +
+            '<div class="mt-3 text-[10px] text-emerald-700 flex items-center gap-1.5"><i class="fa-solid fa-lock"></i>Ready for Razorpay / Cashfree webhook verification in production.</div>' +
+          '</div>' +
+          '<div class="md:col-span-3 bg-green-50 border border-green-200 rounded-xl p-4">' +
+            '<div class="text-xs font-bold text-emerald-950 mb-3">Choose Payment Method</div>' +
+            '<div class="flex gap-2 mb-4">' +
+              '<button type="button" data-pay-method="upi" class="flex-1 py-2.5 rounded-lg border text-xs font-bold transition ' + (isUpi ? 'bg-emerald-100 border-emerald-600 text-emerald-950' : 'bg-white border-green-200 text-emerald-700') + '"><i class="fa-solid fa-mobile-screen-button mr-1.5"></i>UPI (GPay / PhonePe)</button>' +
+              '<button type="button" data-pay-method="card" class="flex-1 py-2.5 rounded-lg border text-xs font-bold transition ' + (!isUpi ? 'bg-emerald-100 border-emerald-600 text-emerald-950' : 'bg-white border-green-200 text-emerald-700') + '"><i class="fa-regular fa-credit-card mr-1.5"></i>Debit / Credit Card</button>' +
+            '</div>' +
+            (isUpi
+              ? '<div class="space-y-3">' +
+                  '<div><label class="rc-label">UPI ID</label><input id="pay-upi-id" class="rc-input" value="demo@okaxis" placeholder="yourname@okaxis" /></div>' +
+                  '<div class="p-3 rounded-lg bg-white border border-green-200 text-[11px] text-emerald-700 flex items-center gap-3">' +
+                    '<i class="fa-solid fa-qrcode text-2xl text-emerald-600"></i>' +
+                    '<span>Demo sandbox checkout — clicking Pay immediately activates your plan &amp; logs the transaction in Admin Dashboard.</span>' +
+                  '</div>' +
+                '</div>'
+              : '<div class="space-y-3">' +
+                  '<div><label class="rc-label">Card Number</label><input id="pay-card-num" class="rc-input font-mono" value="4242 •••• •••• 4242" /></div>' +
+                  '<div class="grid grid-cols-2 gap-3">' +
+                    '<div><label class="rc-label">Expiry</label><input class="rc-input font-mono" value="12/28" /></div>' +
+                    '<div><label class="rc-label">CVV</label><input class="rc-input font-mono" value="123" /></div>' +
+                  '</div>' +
+                '</div>') +
+            '<button type="button" id="btn-confirm-payment" class="mt-5 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold shadow-lg shadow-emerald-600/25 transition">' +
+              '<i class="fa-solid fa-shield-check mr-1.5"></i>Pay ' + u.formatCurrency(plan.price, plan.currency) + ' &amp; Unlock Instantly' +
+            '</button>' +
+          '</div>' +
+        '</div>';
+
+      document.getElementById('btn-back-plans').addEventListener('click', function () {
+        state.checkoutPlanId = null;
+        renderPricingModal();
+      });
+      body.querySelectorAll('[data-pay-method]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.paymentMethod = btn.getAttribute('data-pay-method');
+          renderPricingModal();
+        });
+      });
+      document.getElementById('btn-confirm-payment').addEventListener('click', function () {
+        if (!auth.getCurrentUser()) {
+          document.getElementById('pricing-modal').classList.add('hidden');
+          openAuthModal('signin', 'Sign in first so we can link your purchase to your account.');
+          return;
+        }
+        const label = state.paymentMethod === 'upi'
+          ? 'UPI (' + ((document.getElementById('pay-upi-id') || {}).value || 'UPI') + ')'
+          : 'Card (•••• 4242)';
+        const res = auth.activatePlan(plan.id, label);
+        if (!res.ok) {
+          u.toast(res.error, 'error');
+          return;
+        }
+        document.getElementById('pricing-modal').classList.add('hidden');
+        state.checkoutPlanId = null;
+        updateAuthUI();
+        u.toast(plan.name + ' activated! All watermarks & locks removed.', 'success', 4200);
+      });
+      return;
+    }
+
+    const cards = cfg.PLANS.map(function (plan) {
+      return '<div class="relative rounded-2xl border p-5 flex flex-col ' +
+        (plan.popular ? 'bg-emerald-50 border-emerald-600 ring-2 ring-emerald-500/25 shadow-xl' : 'bg-green-50 border-green-200') + '">' +
+        '<span class="self-start text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-3 ' +
+          (plan.popular ? 'bg-emerald-600 text-white' : 'bg-green-100 text-emerald-800') + '">' + u.escapeHtml(plan.badge) + '</span>' +
+        '<h3 class="text-base font-extrabold text-emerald-950">' + u.escapeHtml(plan.name) + '</h3>' +
+        '<div class="flex items-baseline gap-1 mt-2 mb-1">' +
+          '<span class="text-3xl font-extrabold text-emerald-950">' + u.formatCurrency(plan.price, plan.currency) + '</span>' +
+          '<span class="text-xs text-emerald-700">' + u.escapeHtml(plan.period) + '</span>' +
+        '</div>' +
+        '<p class="text-[11px] text-emerald-700 mb-4 min-h-[32px]">' + u.escapeHtml(plan.tagline) + '</p>' +
+        '<ul class="space-y-2 mb-5 flex-1">' +
+          plan.features.map(function (f) {
+            return '<li class="text-xs text-emerald-900 flex items-start gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5 text-[10px]"></i><span>' + u.escapeHtml(f) + '</span></li>';
+          }).join('') +
+        '</ul>' +
+        '<button type="button" data-choose-plan="' + plan.id + '" class="w-full py-2.5 rounded-xl text-xs font-extrabold transition ' +
+          (plan.popular ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg' : 'bg-green-100 hover:bg-green-200 text-emerald-900 border border-green-300') + '">Choose ' + u.escapeHtml(plan.name) + '</button>' +
+      '</div>';
+    }).join('');
+
+    body.innerHTML =
+      '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">' + cards + '</div>' +
+      '<div class="mt-4 text-center text-[11px] text-emerald-600/80">' +
+        'Supports UPI (GPay, PhonePe, Paytm) &amp; Debit/Credit Cards • Watermark &amp; Blur Shield lift immediately after activation.' +
+      '</div>';
+
+    body.querySelectorAll('[data-choose-plan]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!auth.getCurrentUser()) {
+          document.getElementById('pricing-modal').classList.add('hidden');
+          openAuthModal('signin', 'Sign in to continue to checkout.');
+          return;
+        }
+        state.checkoutPlanId = btn.getAttribute('data-choose-plan');
+        renderPricingModal();
+      });
+    });
+  }
+
+  // ---------- Spell & Proofread Checker UI ----------
+  function updateSpellBadge() {
+    if (!spell) return;
+    const btn = document.getElementById('btn-open-spellcheck');
+    const txt = document.getElementById('spellcheck-badge-text');
+    if (!btn || !txt) return;
+    const issues = spell.scanResume(state.resume);
+    const errCount = issues.length;
+    if (errCount === 0) {
+      txt.textContent = 'Spelling ✓';
+      btn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition shrink-0';
+    } else {
+      txt.textContent = errCount + ' Typo' + (errCount > 1 ? 's' : '');
+      btn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-300 hover:bg-rose-200 transition shrink-0';
+    }
+  }
+
+  function openSpellModal() {
+    renderSpellModal();
+    document.getElementById('spellcheck-modal').classList.remove('hidden');
+  }
+
+  function renderSpellModal() {
+    if (!spell) return;
+    const body = document.getElementById('spellcheck-modal-body');
+    const footer = document.getElementById('spellcheck-modal-footer');
+    if (!body || !footer) return;
+
+    const issues = spell.scanResume(state.resume);
+    updateSpellBadge();
+
+    if (!issues.length) {
+      body.innerHTML =
+        '<div class="py-10 text-center">' +
+          '<div class="w-12 h-12 mx-auto rounded-full bg-emerald-100 border border-emerald-300 flex items-center justify-center mb-3">' +
+            '<i class="fa-solid fa-check text-emerald-600 text-xl"></i>' +
+          '</div>' +
+          '<div class="text-sm font-bold text-emerald-950">No spelling mistakes found!</div>' +
+          '<p class="text-xs text-emerald-700 mt-1">All scanned fields look clean, consistent, and recruiter-ready.</p>' +
+          '<p class="text-[10px] text-emerald-600/80 mt-3">Tip: Browser red-underline spellcheck is also enabled on all text boxes while you type.</p>' +
+        '</div>';
+      footer.innerHTML =
+        '<span class="text-[11px] text-emerald-700">Checks ' + spell.typoCount + '+ common typos + email &amp; spacing</span>' +
+        '<button type="button" data-close-spell class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Done</button>';
+      footer.querySelector('[data-close-spell]').addEventListener('click', function () {
+        document.getElementById('spellcheck-modal').classList.add('hidden');
+      });
+      return;
+    }
+
+    body.innerHTML = '<div class="space-y-2.5">' + issues.map(function (iss, idx) {
+      const toneCls = iss.severity === 'error'
+        ? 'bg-rose-50 border-rose-200'
+        : iss.severity === 'warning'
+          ? 'bg-amber-50 border-amber-200'
+          : 'bg-green-50 border-green-200';
+      const badgeCls = iss.severity === 'error'
+        ? 'bg-rose-100 text-rose-700 border-rose-300'
+        : iss.severity === 'warning'
+          ? 'bg-amber-100 text-amber-800 border-amber-300'
+          : 'bg-emerald-100 text-emerald-800 border-emerald-300';
+      return '<div class="border rounded-xl p-3 flex items-start justify-between gap-3 ' + toneCls + '">' +
+        '<div class="min-w-0">' +
+          '<div class="flex items-center gap-2 flex-wrap mb-1">' +
+            '<span class="px-1.5 py-0.5 rounded border text-[9px] font-bold uppercase ' + badgeCls + '">' + u.escapeHtml(iss.kind) + '</span>' +
+            '<span class="text-[11px] font-bold text-emerald-950">' + u.escapeHtml(iss.fieldLabel) + '</span>' +
+          '</div>' +
+          '<div class="text-xs text-emerald-900">' + u.escapeHtml(iss.message) + '</div>' +
+        '</div>' +
+        '<div class="flex items-center gap-1.5 shrink-0">' +
+          '<button type="button" data-spell-fix="' + idx + '" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">Fix</button>' +
+          '<button type="button" data-spell-ignore="' + idx + '" class="px-2 py-1 rounded-lg bg-white hover:bg-green-100 border border-green-300 text-emerald-800 text-[11px] font-semibold transition">Ignore</button>' +
+        '</div>' +
+      '</div>';
+    }).join('') + '</div>';
+
+    footer.innerHTML =
+      '<span class="text-xs font-semibold text-emerald-900">' + issues.length + ' suggestion' + (issues.length > 1 ? 's' : '') + ' found</span>' +
+      '<div class="flex items-center gap-2">' +
+        '<button type="button" id="btn-spell-fix-all" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow">Fix All (' + issues.length + ')</button>' +
+      '</div>';
+
+    body.querySelectorAll('[data-spell-fix]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const iss = issues[Number(btn.getAttribute('data-spell-fix'))];
+        if (iss && spell.applyFix(state.resume, iss)) {
+          saveResume();
+          if (state.activeTab === 'content') renderContentTab();
+          renderPreview();
+          renderSpellModal();
+          u.toast('Fixed: "' + iss.wrong + '" → "' + iss.suggestion + '"', 'success', 2000);
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-spell-ignore]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const iss = issues[Number(btn.getAttribute('data-spell-ignore'))];
+        if (iss) {
+          spell.ignoreIssue(iss);
+          renderSpellModal();
+        }
+      });
+    });
+
+    const fixAllBtn = document.getElementById('btn-spell-fix-all');
+    if (fixAllBtn) {
+      fixAllBtn.addEventListener('click', function () {
+        let fixed = 0;
+        // Re-scan iteratively so indices remain consistent
+        for (let guard = 0; guard < 100; guard++) {
+          const cur = spell.scanResume(state.resume);
+          if (!cur.length) break;
+          if (spell.applyFix(state.resume, cur[0])) fixed++;
+          else break;
+        }
+        saveResume();
+        if (state.activeTab === 'content') renderContentTab();
+        renderPreview();
+        renderSpellModal();
+        u.toast('Fixed ' + fixed + ' spelling/writing issue' + (fixed === 1 ? '' : 's') + '!', 'success', 2800);
+      });
+    }
+  }
+
+  // ---------- FlowCV-Style Arrange, Rename & Replace Sections ----------
+  function moveSection(secKey, delta) {
+    const order = tpls.getOrderedSectionKeys(state.resume);
+    const idx = order.indexOf(secKey);
+    const nextIdx = idx + delta;
+    if (idx === -1 || nextIdx < 0 || nextIdx >= order.length) return;
+    const tmp = order[idx];
+    order[idx] = order[nextIdx];
+    order[nextIdx] = tmp;
+    state.resume.sectionOrder = order;
+    saveResume();
+    if (state.activeTab === 'content') renderContentTab();
+    renderPreview();
+  }
+
+  function swapSections(keyA, keyB) {
+    if (!keyA || !keyB || keyA === keyB) return;
+    const order = tpls.getOrderedSectionKeys(state.resume);
+    const i = order.indexOf(keyA);
+    const j = order.indexOf(keyB);
+    if (i === -1 || j === -1) return;
+    order[i] = keyB;
+    order[j] = keyA;
+    state.resume.sectionOrder = order;
+    saveResume();
+    if (state.activeTab === 'content') renderContentTab();
+    renderPreview();
+    renderArrangeModal();
+    u.toast('Swapped section positions!', 'success', 1800);
+  }
+
+  function getSectionDisplayName(key) {
+    const dept = depts.getById(state.resume.department);
+    if (state.resume.sectionTitles && state.resume.sectionTitles[key]) {
+      return state.resume.sectionTitles[key];
+    }
+    if (dept.labels[key]) return dept.labels[key];
+    const cs = (state.resume.customSections || []).find(function (c) { return c.id === key; });
+    return cs ? (cs.title || 'Custom Section') : key;
+  }
+
+  function openArrangeModal() {
+    renderArrangeModal();
+    document.getElementById('arrange-modal').classList.remove('hidden');
+  }
+
+  function renderArrangeModal() {
+    const body = document.getElementById('arrange-modal-body');
+    if (!body) return;
+    const order = tpls.getOrderedSectionKeys(state.resume);
+    const standardSet = new Set(['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'languages']);
+    let draggedKey = null;
+
+    const rowsHtml = order.map(function (key, idx) {
+      const isStd = standardSet.has(key);
+      const cs = !isStd ? (state.resume.customSections || []).find(function (c) { return c.id === key; }) : null;
+      const visible = isStd ? (state.resume.visibility[key] !== false) : (cs ? cs.visible !== false : true);
+      const title = getSectionDisplayName(key);
+      const swapOpts = order.filter(function (k) { return k !== key; }).map(function (k) {
+        return '<option value="' + u.escapeHtml(k) + '">Swap w/ ' + u.escapeHtml(getSectionDisplayName(k)) + '</option>';
+      }).join('');
+
+      return '<div draggable="true" data-drag-sec="' + u.escapeHtml(key) + '" class="rc-drag-item bg-green-50 border border-green-200 rounded-xl p-2.5 flex items-center gap-2 flex-wrap sm:flex-nowrap">' +
+        '<span class="text-emerald-600/80 px-1 shrink-0" title="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></span>' +
+        '<span class="text-[10px] font-mono font-bold text-emerald-700 w-5 text-center shrink-0">' + (idx + 1) + '</span>' +
+        '<input type="text" data-rename-sec="' + u.escapeHtml(key) + '" value="' + u.escapeHtml(title) + '" class="rc-input font-bold flex-1 min-w-[140px] py-1.5 text-xs" title="Rename / Replace section heading" />' +
+        '<select data-swap-sec="' + u.escapeHtml(key) + '" class="rc-select w-40 py-1.5 text-[11px] shrink-0" title="Replace position with another section">' +
+          '<option value="">Replace / Swap…</option>' + swapOpts +
+        '</select>' +
+        '<div class="flex items-center gap-1 shrink-0">' +
+          '<button type="button" data-arr-move="' + u.escapeHtml(key) + '" data-dir="-1" ' + (idx === 0 ? 'disabled class="opacity-30 w-7 h-7 rounded-md bg-white border border-green-200 flex items-center justify-center text-[10px]"' : 'class="w-7 h-7 rounded-md bg-white hover:bg-green-100 border border-green-200 text-emerald-800 flex items-center justify-center text-[10px]"') + '><i class="fa-solid fa-arrow-up"></i></button>' +
+          '<button type="button" data-arr-move="' + u.escapeHtml(key) + '" data-dir="1" ' + (idx === order.length - 1 ? 'disabled class="opacity-30 w-7 h-7 rounded-md bg-white border border-green-200 flex items-center justify-center text-[10px]"' : 'class="w-7 h-7 rounded-md bg-white hover:bg-green-100 border border-green-200 text-emerald-800 flex items-center justify-center text-[10px]"') + '><i class="fa-solid fa-arrow-down"></i></button>' +
+          '<button type="button" data-arr-vis="' + u.escapeHtml(key) + '" title="' + (visible ? 'Hide' : 'Show') + '" class="w-7 h-7 rounded-md bg-white hover:bg-green-100 border border-green-200 flex items-center justify-center text-xs ' + (visible ? 'text-emerald-600' : 'text-emerald-600/50') + '"><i class="fa-solid ' + (visible ? 'fa-eye' : 'fa-eye-slash') + '"></i></button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+
+    body.innerHTML =
+      '<div class="space-y-2">' + rowsHtml + '</div>' +
+      '<p class="text-[11px] text-emerald-700 mt-3 bg-green-50 border border-green-200 rounded-xl p-2.5">' +
+        '<i class="fa-solid fa-lightbulb text-amber-600 mr-1"></i>' +
+        '<strong>Tip:</strong> All 4 ATS No-Photo templates and Elegant Portrait follow this exact order. Visual 2-column templates keep main &amp; sidebar sections ordered within their columns.' +
+      '</p>';
+
+    body.querySelectorAll('[data-drag-sec]').forEach(function (item) {
+      item.addEventListener('dragstart', function (e) {
+        draggedKey = item.getAttribute('data-drag-sec');
+        item.style.opacity = '0.5';
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+      });
+      item.addEventListener('dragend', function () {
+        item.style.opacity = '1';
+        body.querySelectorAll('.rc-drag-over').forEach(function (el) { el.classList.remove('rc-drag-over'); });
+      });
+      item.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        if (item.getAttribute('data-drag-sec') !== draggedKey) item.classList.add('rc-drag-over');
+      });
+      item.addEventListener('dragleave', function () {
+        item.classList.remove('rc-drag-over');
+      });
+      item.addEventListener('drop', function (e) {
+        e.preventDefault();
+        item.classList.remove('rc-drag-over');
+        const targetKey = item.getAttribute('data-drag-sec');
+        if (!draggedKey || !targetKey || draggedKey === targetKey) return;
+        const next = tpls.getOrderedSectionKeys(state.resume);
+        const fromIdx = next.indexOf(draggedKey);
+        const toIdx = next.indexOf(targetKey);
+        if (fromIdx === -1 || toIdx === -1) return;
+        next.splice(fromIdx, 1);
+        next.splice(toIdx, 0, draggedKey);
+        state.resume.sectionOrder = next;
+        saveResume();
+        if (state.activeTab === 'content') renderContentTab();
+        renderPreview();
+        renderArrangeModal();
+      });
+    });
+
+    body.querySelectorAll('[data-rename-sec]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        const key = inp.getAttribute('data-rename-sec');
+        if (standardSet.has(key)) {
+          state.resume.sectionTitles = state.resume.sectionTitles || {};
+          state.resume.sectionTitles[key] = inp.value;
+        } else {
+          const cs = (state.resume.customSections || []).find(function (c) { return c.id === key; });
+          if (cs) cs.title = inp.value;
+        }
+        saveResume();
+        if (state.activeTab === 'content') renderContentTab();
+        debouncedPreview();
+      });
+    });
+
+    body.querySelectorAll('[data-swap-sec]').forEach(function (sel) {
+      sel.addEventListener('change', function () {
+        const targetKey = sel.value;
+        if (targetKey) swapSections(sel.getAttribute('data-swap-sec'), targetKey);
+      });
+    });
+
+    body.querySelectorAll('[data-arr-move]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        moveSection(btn.getAttribute('data-arr-move'), Number(btn.getAttribute('data-dir')));
+        renderArrangeModal();
+      });
+    });
+
+    body.querySelectorAll('[data-arr-vis]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const key = btn.getAttribute('data-arr-vis');
+        if (standardSet.has(key)) {
+          state.resume.visibility[key] = state.resume.visibility[key] === false ? true : false;
+        } else {
+          const cs = (state.resume.customSections || []).find(function (c) { return c.id === key; });
+          if (cs) cs.visible = cs.visible === false ? true : false;
+        }
+        saveResume();
+        if (state.activeTab === 'content') renderContentTab();
+        renderPreview();
+        renderArrangeModal();
+      });
+    });
+  }
+
+  // ---------- Global Events Wiring ----------
+  function bindGlobalEvents() {
+    // Primary tabs
+    document.querySelectorAll('.editor-tab-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        switchTab(btn.getAttribute('data-editor-tab'));
+      });
+    });
+
+    // Header department select
+    const hdrDept = document.getElementById('header-department-select');
+    if (hdrDept) {
+      hdrDept.addEventListener('change', function (e) {
+        switchDepartment(e.target.value);
+      });
+    }
+
+    // Mobile switcher
+    const mEditor = document.getElementById('mobile-tab-editor');
+    const mPreview = document.getElementById('mobile-tab-preview');
+    const editorPane = document.getElementById('editor-pane');
+    const previewPane = document.getElementById('preview-pane');
+    if (mEditor && mPreview) {
+      mEditor.addEventListener('click', function () {
+        editorPane.classList.remove('hidden');
+        editorPane.classList.add('flex');
+        previewPane.classList.add('hidden');
+        previewPane.classList.remove('flex');
+        mEditor.className = 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5';
+        mPreview.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-green-100/80 flex items-center justify-center gap-1.5';
+      });
+      mPreview.addEventListener('click', function () {
+        editorPane.classList.add('hidden');
+        editorPane.classList.remove('flex');
+        previewPane.classList.remove('hidden');
+        previewPane.classList.add('flex');
+        mPreview.className = 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5';
+        mEditor.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-green-100/80 flex items-center justify-center gap-1.5';
+        state.zoomMode = 'fit';
+        applyZoom();
+      });
+    }
+
+    const resetOrderBtn = document.getElementById('btn-reset-section-order');
+    if (resetOrderBtn) {
+      resetOrderBtn.addEventListener('click', function () {
+        state.resume.sectionOrder = ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'languages'].concat(
+          (state.resume.customSections || []).map(function (c) { return c.id; })
+        );
+        state.resume.sectionTitles = {};
+        saveResume();
+        if (state.activeTab === 'content') renderContentTab();
+        renderPreview();
+        renderArrangeModal();
+        u.toast('Section order & headings reset to default.', 'info');
+      });
+    }
+
+    // Spell Check button
+    const spellBtn = document.getElementById('btn-open-spellcheck');
+    if (spellBtn) {
+      spellBtn.addEventListener('click', openSpellModal);
+    }
+
+    // 1-Page Auto-Fit toggle button
+    const onePageBtn = document.getElementById('btn-toggle-onepage');
+    if (onePageBtn) {
+      onePageBtn.addEventListener('click', function () {
+        state.design.autoFitOnePage = state.design.autoFitOnePage === false ? true : false;
+        saveDesign();
+        renderPreview();
+        u.toast('1-Page Auto-Fit ' + (state.design.autoFitOnePage ? 'enabled.' : 'disabled (natural height).'), 'info', 2200);
+      });
+    }
+
+    // Zoom controls
+    document.getElementById('zoom-in').addEventListener('click', function () {
+      const cur = state.zoomMode === 'fit' ? computeFitZoom() : state.zoomValue;
+      state.zoomMode = 'manual';
+      state.zoomValue = Math.min(1.4, cur + 0.1);
+      applyZoom();
+    });
+    document.getElementById('zoom-out').addEventListener('click', function () {
+      const cur = state.zoomMode === 'fit' ? computeFitZoom() : state.zoomValue;
+      state.zoomMode = 'manual';
+      state.zoomValue = Math.max(0.3, cur - 0.1);
+      applyZoom();
+    });
+    document.getElementById('zoom-fit').addEventListener('click', function () {
+      state.zoomMode = 'fit';
+      applyZoom();
+    });
+    window.addEventListener('resize', u.debounce(function () {
+      applyZoom();
+      if (state.activeTab === 'templates') scaleTemplateThumbnails();
+    }, 80));
+
+    // Utilities dropdown
+    const utilBtn = document.getElementById('btn-utilities-menu');
+    const utilDrop = document.getElementById('utilities-dropdown');
+    if (utilBtn && utilDrop) {
+      utilBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        utilDrop.classList.toggle('hidden');
+      });
+      document.addEventListener('click', function () {
+        utilDrop.classList.add('hidden');
+      });
+    }
+    document.getElementById('util-load-sample').addEventListener('click', loadDepartmentSample);
+    document.getElementById('util-save-json').addEventListener('click', saveJsonBackup);
+    document.getElementById('util-load-json').addEventListener('click', function () {
+      document.getElementById('input-load-json').click();
+    });
+    document.getElementById('input-load-json').addEventListener('change', function (e) {
+      if (e.target.files && e.target.files[0]) {
+        loadJsonBackup(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
+    document.getElementById('util-export-zip').addEventListener('click', exportSourceZip);
+    document.getElementById('util-clear-all').addEventListener('click', function () {
+      document.getElementById('clear-modal').classList.remove('hidden');
+    });
+    document.getElementById('btn-confirm-clear').addEventListener('click', function () {
+      state.resume = depts.emptyResume(state.resume.department);
+      state.missingHighlight = null;
+      saveResume();
+      document.getElementById('clear-modal').classList.add('hidden');
+      renderAutofillBanner();
+      renderContentTab();
+      renderPreview();
+      u.toast('All resume fields cleared.', 'info');
+    });
+
+    // Header actions
+    document.getElementById('btn-open-auth').addEventListener('click', function () {
+      openAuthModal('signin');
+    });
+    document.getElementById('btn-open-pricing').addEventListener('click', openPricingModal);
+    document.getElementById('btn-open-admin').addEventListener('click', admin.open);
+    document.getElementById('btn-download-pdf').addEventListener('click', downloadPdf);
+
+    // Paste modal
+    document.getElementById('btn-fill-sample-paste').addEventListener('click', function () {
+      document.getElementById('paste-resume-textarea').value = getAtsTestSampleText();
+    });
+    document.getElementById('btn-run-paste-parse').addEventListener('click', function () {
+      const txt = document.getElementById('paste-resume-textarea').value;
+      if (!txt || !txt.trim()) {
+        u.toast('Please paste some resume text first.', 'warning');
+        return;
+      }
+      document.getElementById('paste-modal').classList.add('hidden');
+      applyParsedText(txt, 'Pasted Text');
+    });
+
+    // Generic modal close buttons & backdrop click
+    document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const el = document.getElementById(btn.getAttribute('data-close-modal'));
+        if (el) el.classList.add('hidden');
+      });
+    });
+    ['paste-modal', 'auth-modal', 'pricing-modal', 'admin-modal', 'clear-modal', 'spellcheck-modal', 'arrange-modal'].forEach(function (id) {
+      const modal = document.getElementById(id);
+      if (modal) {
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) modal.classList.add('hidden');
+        });
+      }
+    });
+
+    // Sync UI when auth/subscription changes
+    auth.onChange(function () {
+      updateAuthUI();
+    });
+  }
+
+  function init() {
+    loadInitialState();
+    renderHeaderDeptSelect();
+    bindGlobalEvents();
+    sec.init();
+    updateAuthUI();
+    switchTab('content');
+    renderPreview();
+  }
+
+  global.RC.app = {
+    init: init,
+    openPricing: openPricingModal,
+    openAuth: openAuthModal,
+    handleBlockedExport: handleBlockedExport,
+    downloadPdf: downloadPdf,
+    _state: state
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})(window);

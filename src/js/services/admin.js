@@ -1,0 +1,407 @@
+/**
+ * ResumeCraft Pro — Admin Control Dashboard
+ * Accessible strictly to users with role === 'admin'.
+ */
+(function (global) {
+  'use strict';
+
+  global.RC = global.RC || {};
+
+  let searchQuery = '';
+  let planFilter = 'all'; // all | subscribed | free
+
+  function openModal() {
+    if (!global.RC.auth.isAdmin()) {
+      global.RC.utils.toast('Admin access required to view this dashboard.', 'error');
+      return;
+    }
+    render();
+    const modal = document.getElementById('admin-modal');
+    if (modal) modal.classList.remove('hidden');
+  }
+
+  function closeModal() {
+    const modal = document.getElementById('admin-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  function render() {
+    const body = document.getElementById('admin-modal-body');
+    if (!body) return;
+    if (!global.RC.auth.isAdmin()) {
+      body.innerHTML = '<div class="p-8 text-center text-rose-600">Access denied.</div>';
+      return;
+    }
+
+    const auth = global.RC.auth;
+    const u = global.RC.utils;
+    const users = auth.getUsers();
+    const payments = auth.getPayments();
+    const settings = auth.getSettings();
+
+    const totalUsers = users.length;
+    const activeSubs = users.filter(function (usr) {
+      return auth.isSubscriptionActive(usr) || auth.hasCredits(usr);
+    }).length;
+    const totalRevenue = payments.reduce(function (sum, p) {
+      return sum + (p.status === 'paid' ? Number(p.amount || 0) : 0);
+    }, 0);
+    const totalDownloads = users.reduce(function (sum, usr) {
+      return sum + Number(usr.downloads || 0);
+    }, 0);
+
+    const filteredUsers = users.filter(function (usr) {
+      const q = searchQuery.trim().toLowerCase();
+      const matchSearch = !q ||
+        usr.name.toLowerCase().indexOf(q) !== -1 ||
+        usr.email.toLowerCase().indexOf(q) !== -1;
+      const isSub = auth.isSubscriptionActive(usr) || auth.hasCredits(usr) || usr.role === 'admin';
+      const matchPlan = planFilter === 'all' ||
+        (planFilter === 'subscribed' && isSub) ||
+        (planFilter === 'free' && !isSub);
+      return matchSearch && matchPlan;
+    });
+
+    const userRows = filteredUsers.map(function (usr) {
+      const st = auth.getStatusLabel(usr);
+      const badgeCls = st.tone === 'admin'
+        ? 'bg-purple-100 text-purple-700 border-purple-300'
+        : st.tone === 'pro'
+          ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
+          : st.tone === 'credit'
+            ? 'bg-sky-100 text-sky-700 border-sky-300'
+            : 'bg-green-100 text-emerald-800 border-green-300';
+      const roleCls = usr.role === 'admin'
+        ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
+        : 'bg-green-100 text-emerald-700 border-green-300';
+
+      return '<tr class="border-b border-green-200/80 hover:bg-green-50 transition-colors">' +
+        '<td class="py-3 px-3">' +
+          '<div class="font-medium text-emerald-950 text-xs">' + u.escapeHtml(usr.name) + '</div>' +
+          '<div class="text-[11px] text-emerald-700">' + u.escapeHtml(usr.email) + '</div>' +
+        '</td>' +
+        '<td class="py-3 px-3">' +
+          '<span class="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + roleCls + '">' + u.escapeHtml(usr.role.toUpperCase()) + '</span>' +
+        '</td>' +
+        '<td class="py-3 px-3">' +
+          '<span class="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + badgeCls + '">' + u.escapeHtml(st.text) + '</span>' +
+          (usr.subscriptionExpiry && usr.role !== 'admin' ? '<div class="text-[10px] text-emerald-600/80 mt-0.5">Exp: ' + u.escapeHtml(u.formatDateShort(usr.subscriptionExpiry)) + '</div>' : '') +
+        '</td>' +
+        '<td class="py-3 px-3 text-xs text-emerald-800 text-center">' + Number(usr.downloads || 0) + '</td>' +
+        '<td class="py-3 px-3 text-right whitespace-nowrap">' +
+          '<button type="button" data-admin-action="grant" data-user-id="' + u.escapeHtml(usr.id) + '" class="px-2 py-1 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border border-emerald-300 text-[10px] font-semibold mr-1 transition">Grant Pro</button>' +
+          '<button type="button" data-admin-action="revoke" data-user-id="' + u.escapeHtml(usr.id) + '" class="px-2 py-1 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 text-[10px] font-semibold mr-1 transition">Revoke</button>' +
+          '<button type="button" data-admin-action="role" data-user-id="' + u.escapeHtml(usr.id) + '" class="px-2 py-1 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border border-emerald-300 text-[10px] font-semibold transition">Toggle Role</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    const paymentRows = payments.slice(0, 12).map(function (pay) {
+      return '<tr class="border-b border-green-200/70">' +
+        '<td class="py-2.5 px-3 font-mono text-[11px] text-emerald-700">' + u.escapeHtml(pay.id) + '</td>' +
+        '<td class="py-2.5 px-3 text-xs text-emerald-900">' + u.escapeHtml(pay.userEmail) + '</td>' +
+        '<td class="py-2.5 px-3 text-xs text-emerald-800">' + u.escapeHtml(pay.planName) + '</td>' +
+        '<td class="py-2.5 px-3 text-[11px] text-emerald-700">' + u.escapeHtml(pay.method) + '</td>' +
+        '<td class="py-2.5 px-3 text-xs font-semibold text-right ' + (pay.status === 'paid' ? 'text-emerald-700' : 'text-emerald-700') + '">' +
+          (pay.amount > 0 ? u.formatCurrency(pay.amount, '₹') : 'Free Grant') +
+        '</td>' +
+        '<td class="py-2.5 px-3 text-[11px] text-emerald-600/80 text-right">' + u.escapeHtml(u.formatDateShort(pay.createdAt)) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    const defaultExpiry = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    const tokens = auth.getTokens();
+    const activeTokenCount = tokens.filter(function (t) { return auth.getTokenStatus(t).key === 'active'; }).length;
+
+    const tokenRows = tokens.map(function (tok) {
+      const st = auth.getTokenStatus(tok);
+      const stCls = st.key === 'active'
+        ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
+        : st.key === 'expired'
+          ? 'bg-amber-100 text-amber-800 border-amber-300'
+          : 'bg-rose-100 text-rose-700 border-rose-300';
+      const usageTxt = Number(tok.usedCount || 0) + ' / ' + (Number(tok.maxUses) > 0 ? tok.maxUses : '∞');
+      return '<tr class="border-b border-green-200/70 hover:bg-green-50">' +
+        '<td class="py-2.5 px-3">' +
+          '<div class="flex items-center gap-1.5">' +
+            '<code class="font-mono font-bold text-[11px] text-emerald-950 bg-green-100 border border-green-300 px-1.5 py-0.5 rounded">' + u.escapeHtml(tok.code) + '</code>' +
+            '<button type="button" data-copy-token="' + u.escapeHtml(tok.code) + '" title="Copy token code" class="text-emerald-600 hover:text-emerald-800 text-[11px] px-1"><i class="fa-regular fa-copy"></i></button>' +
+          '</div>' +
+          (tok.label ? '<div class="text-[10px] text-emerald-700 mt-0.5">' + u.escapeHtml(tok.label) + '</div>' : '') +
+        '</td>' +
+        '<td class="py-2.5 px-3 text-xs font-medium text-emerald-900">' + u.escapeHtml(auth.getTokenBenefitText(tok)) + '</td>' +
+        '<td class="py-2.5 px-3 text-xs font-mono text-emerald-900 text-center">' + usageTxt + '</td>' +
+        '<td class="py-2.5 px-3 text-[11px] text-emerald-700">' + u.escapeHtml(u.formatDateShort(tok.expiresAt)) + '</td>' +
+        '<td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + stCls + '">' + u.escapeHtml(st.text) + '</span></td>' +
+        '<td class="py-2.5 px-3 text-right whitespace-nowrap">' +
+          '<button type="button" data-token-toggle="' + u.escapeHtml(tok.id) + '" class="px-2 py-1 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 text-[10px] font-semibold mr-1 transition">' + (tok.active ? 'Pause' : 'Enable') + '</button>' +
+          '<button type="button" data-token-delete="' + u.escapeHtml(tok.id) + '" class="px-2 py-1 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 text-[10px] font-semibold transition">Delete</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    const tokenPanel =
+      '<div class="bg-white border border-green-200 rounded-xl p-4 mb-5">' +
+        '<div class="flex items-center justify-between flex-wrap gap-2 mb-3">' +
+          '<div>' +
+            '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 flex items-center gap-1.5"><i class="fa-solid fa-ticket text-emerald-600"></i> Access Tokens (Issue with Expiry &amp; Use Limit)</h3>' +
+            '<p class="text-[11px] text-emerald-700 mt-0.5">Every token strictly unlocks <strong>1 single resume PDF download</strong> only (with expiry date &amp; total use limit).</p>' +
+          '</div>' +
+          '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-[10px] font-bold text-emerald-800">' + activeTokenCount + ' Active Token' + (activeTokenCount === 1 ? '' : 's') + '</span>' +
+        '</div>' +
+        '<form id="admin-issue-token-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 bg-green-50 border border-green-200 rounded-xl p-3 mb-3.5">' +
+          '<div>' +
+            '<label class="rc-label">Token Code</label>' +
+            '<input id="tok-code" class="rc-input font-mono uppercase py-1.5 text-xs" placeholder="Auto (optional)" />' +
+          '</div>' +
+          '<div>' +
+            '<label class="rc-label">Label / Campaign</label>' +
+            '<input id="tok-label" class="rc-input py-1.5 text-xs" placeholder="e.g. Campus Drive" />' +
+          '</div>' +
+          '<div>' +
+            '<label class="rc-label">Benefit (Fixed)</label>' +
+            '<div class="rc-input py-1.5 text-xs bg-emerald-50 border-emerald-300 font-bold text-emerald-800 flex items-center gap-1.5"><i class="fa-solid fa-file-pdf text-emerald-600"></i>1 Resume Only</div>' +
+            '<input id="tok-plan" type="hidden" value="single" />' +
+          '</div>' +
+          '<div>' +
+            '<label class="rc-label">Expiry Date</label>' +
+            '<input id="tok-expiry" type="date" value="' + defaultExpiry + '" class="rc-input py-1.5 text-xs" required />' +
+          '</div>' +
+          '<div>' +
+            '<label class="rc-label">Use Limit (0=∞)</label>' +
+            '<input id="tok-maxuses" type="number" min="0" value="1" class="rc-input py-1.5 text-xs" required />' +
+          '</div>' +
+          '<div class="flex items-end">' +
+            '<button type="submit" class="w-full py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition"><i class="fa-solid fa-plus mr-1"></i>Issue Token</button>' +
+          '</div>' +
+        '</form>' +
+        '<div class="overflow-x-auto">' +
+          '<table class="w-full text-left border-collapse min-w-[640px]">' +
+            '<thead><tr class="border-b border-green-300 text-[10px] uppercase tracking-wider text-emerald-700">' +
+              '<th class="py-2 px-3">Token Code</th>' +
+              '<th class="py-2 px-3">Benefit</th>' +
+              '<th class="py-2 px-3 text-center">Used / Limit</th>' +
+              '<th class="py-2 px-3">Expiry</th>' +
+              '<th class="py-2 px-3">Status</th>' +
+              '<th class="py-2 px-3 text-right">Actions</th>' +
+            '</tr></thead>' +
+            '<tbody>' + (tokenRows || '<tr><td colspan="6" class="py-5 text-center text-xs text-emerald-600/80">No tokens issued yet.</td></tr>') + '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</div>';
+
+    body.innerHTML =
+      // KPI Cards
+      '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">' +
+        kpiCard('Total Users', totalUsers, 'fa-users', 'text-emerald-600', 'bg-emerald-100') +
+        kpiCard('Active Subscribers', activeSubs, 'fa-crown', 'text-emerald-600', 'bg-emerald-100') +
+        kpiCard('Total Revenue', u.formatCurrency(totalRevenue, '₹'), 'fa-indian-rupee-sign', 'text-amber-600', 'bg-amber-100') +
+        kpiCard('Total PDF Downloads', totalDownloads, 'fa-file-pdf', 'text-sky-600', 'bg-sky-500/15') +
+      '</div>' +
+
+      // Global Security Toggles
+      '<div class="bg-white border border-green-200 rounded-xl p-4 mb-5">' +
+        '<div class="flex items-center justify-between flex-wrap gap-3">' +
+          '<div>' +
+            '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 flex items-center gap-2"><i class="fa-solid fa-shield-halved text-amber-600"></i> Global Free-Preview Security</h3>' +
+            '<p class="text-[11px] text-emerald-700 mt-0.5">Changes apply instantaneously to all free &amp; unauthenticated previews.</p>' +
+          '</div>' +
+          '<div class="flex items-center gap-4 flex-wrap">' +
+            toggleSwitch('admin-toggle-watermark', 'Diagonal Watermark', settings.watermarkEnabled) +
+            toggleSwitch('admin-toggle-blur', 'Anti-Screenshot Blur Shield', settings.blurShieldEnabled) +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+
+      // Access Tokens Panel
+      tokenPanel +
+
+      // Users & Subscriptions Table
+      '<div class="bg-white border border-green-200 rounded-xl p-4 mb-5">' +
+        '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">' +
+          '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900"><i class="fa-solid fa-users-gear text-emerald-600 mr-1.5"></i> Users &amp; Subscriptions</h3>' +
+          '<div class="flex items-center gap-2 flex-wrap">' +
+            '<div class="relative">' +
+              '<i class="fa-solid fa-magnifying-glass text-emerald-600/80 text-[11px] absolute left-2.5 top-1/2 -translate-y-1/2"></i>' +
+              '<input id="admin-user-search" type="text" value="' + u.escapeHtml(searchQuery) + '" placeholder="Search name or email..." class="bg-green-50 border border-green-300 rounded-lg pl-8 pr-3 py-1.5 text-xs text-emerald-950 placeholder-emerald-600/60 focus:outline-none focus:border-emerald-600 w-48" />' +
+            '</div>' +
+            '<select id="admin-plan-filter" class="bg-green-50 border border-green-300 rounded-lg px-2.5 py-1.5 text-xs text-emerald-950 focus:outline-none focus:border-emerald-600">' +
+              '<option value="all"' + (planFilter === 'all' ? ' selected' : '') + '>All Plans</option>' +
+              '<option value="subscribed"' + (planFilter === 'subscribed' ? ' selected' : '') + '>Subscribed</option>' +
+              '<option value="free"' + (planFilter === 'free' ? ' selected' : '') + '>Free</option>' +
+            '</select>' +
+          '</div>' +
+        '</div>' +
+        '<div class="overflow-x-auto">' +
+          '<table class="w-full text-left border-collapse min-w-[640px]">' +
+            '<thead><tr class="border-b border-green-300 text-[10px] uppercase tracking-wider text-emerald-700">' +
+              '<th class="py-2 px-3">User</th>' +
+              '<th class="py-2 px-3">Role</th>' +
+              '<th class="py-2 px-3">Plan / Status</th>' +
+              '<th class="py-2 px-3 text-center">PDFs</th>' +
+              '<th class="py-2 px-3 text-right">Actions</th>' +
+            '</tr></thead>' +
+            '<tbody>' + (userRows || '<tr><td colspan="5" class="py-6 text-center text-xs text-emerald-600/80">No users match your filter.</td></tr>') + '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</div>' +
+
+      // Recent Payment Logs
+      '<div class="bg-white border border-green-200 rounded-xl p-4">' +
+        '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3"><i class="fa-solid fa-receipt text-emerald-600 mr-1.5"></i> Recent Payment Logs</h3>' +
+        '<div class="overflow-x-auto">' +
+          '<table class="w-full text-left border-collapse min-w-[600px]">' +
+            '<thead><tr class="border-b border-green-300 text-[10px] uppercase tracking-wider text-emerald-700">' +
+              '<th class="py-2 px-3">Transaction ID</th>' +
+              '<th class="py-2 px-3">User Email</th>' +
+              '<th class="py-2 px-3">Plan</th>' +
+              '<th class="py-2 px-3">Method</th>' +
+              '<th class="py-2 px-3 text-right">Amount</th>' +
+              '<th class="py-2 px-3 text-right">Date</th>' +
+            '</tr></thead>' +
+            '<tbody>' + (paymentRows || '<tr><td colspan="6" class="py-6 text-center text-xs text-emerald-600/80">No transactions yet.</td></tr>') + '</tbody>' +
+          '</table>' +
+        '</div>' +
+      '</div>';
+
+    bindEvents(body);
+  }
+
+  function kpiCard(label, value, icon, iconColor, bgCls) {
+    return '<div class="bg-white border border-green-200 rounded-xl p-3.5 flex items-center gap-3">' +
+      '<div class="w-10 h-10 rounded-lg ' + bgCls + ' flex items-center justify-center shrink-0">' +
+        '<i class="fa-solid ' + icon + ' ' + iconColor + ' text-base"></i>' +
+      '</div>' +
+      '<div class="min-w-0">' +
+        '<div class="text-[11px] text-emerald-700 truncate">' + label + '</div>' +
+        '<div class="text-lg font-extrabold text-emerald-950 leading-tight">' + value + '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function toggleSwitch(id, label, checked) {
+    return '<label for="' + id + '" class="inline-flex items-center gap-2 cursor-pointer select-none">' +
+      '<input id="' + id + '" type="checkbox" class="sr-only peer"' + (checked ? ' checked' : '') + ' />' +
+      '<div class="relative w-9 h-5 bg-green-200 rounded-full peer peer-checked:bg-emerald-600 transition-colors after:content-[\'\'] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-transform peer-checked:after:translate-x-4"></div>' +
+      '<span class="text-xs font-medium text-emerald-900">' + label + '</span>' +
+    '</label>';
+  }
+
+  function bindEvents(body) {
+    const searchInput = document.getElementById('admin-user-search');
+    if (searchInput) {
+      searchInput.addEventListener('input', function (e) {
+        searchQuery = e.target.value;
+        const pos = e.target.selectionStart;
+        render();
+        const next = document.getElementById('admin-user-search');
+        if (next) {
+          next.focus();
+          try { next.setSelectionRange(pos, pos); } catch (err) {}
+        }
+      });
+    }
+
+    const planSel = document.getElementById('admin-plan-filter');
+    if (planSel) {
+      planSel.addEventListener('change', function (e) {
+        planFilter = e.target.value;
+        render();
+      });
+    }
+
+    const wmToggle = document.getElementById('admin-toggle-watermark');
+    if (wmToggle) {
+      wmToggle.addEventListener('change', function (e) {
+        global.RC.auth.updateSettings({ watermarkEnabled: e.target.checked });
+        global.RC.utils.toast('Diagonal watermark ' + (e.target.checked ? 'enabled' : 'disabled') + ' globally.', 'info');
+      });
+    }
+
+    const blurToggle = document.getElementById('admin-toggle-blur');
+    if (blurToggle) {
+      blurToggle.addEventListener('change', function (e) {
+        global.RC.auth.updateSettings({ blurShieldEnabled: e.target.checked });
+        global.RC.utils.toast('Anti-screenshot blur shield ' + (e.target.checked ? 'enabled' : 'disabled') + ' globally.', 'info');
+      });
+    }
+
+    const issueForm = document.getElementById('admin-issue-token-form');
+    if (issueForm) {
+      issueForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const res = global.RC.auth.adminIssueToken({
+          code: document.getElementById('tok-code').value,
+          label: document.getElementById('tok-label').value,
+          planType: document.getElementById('tok-plan').value,
+          expiryDate: document.getElementById('tok-expiry').value,
+          maxUses: document.getElementById('tok-maxuses').value
+        });
+        if (!res.ok) {
+          global.RC.utils.toast(res.error, 'error');
+          return;
+        }
+        global.RC.utils.toast('Token issued: ' + res.token.code, 'success', 4000);
+        render();
+      });
+    }
+
+    body.querySelectorAll('[data-copy-token]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const code = btn.getAttribute('data-copy-token');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).catch(function () {});
+        }
+        global.RC.utils.toast('Copied token: ' + code, 'info', 2000);
+      });
+    });
+
+    body.querySelectorAll('[data-token-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const res = global.RC.auth.adminToggleToken(btn.getAttribute('data-token-toggle'));
+        if (res.ok) {
+          global.RC.utils.toast('Token ' + res.token.code + ' ' + (res.token.active ? 'enabled.' : 'paused.'), 'info');
+          render();
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-token-delete]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const res = global.RC.auth.adminDeleteToken(btn.getAttribute('data-token-delete'));
+        if (res.ok) {
+          global.RC.utils.toast('Token deleted.', 'warning');
+          render();
+        }
+      });
+    });
+
+    body.querySelectorAll('[data-admin-action]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const action = btn.getAttribute('data-admin-action');
+        const userId = btn.getAttribute('data-user-id');
+        let res = null;
+        if (action === 'grant') {
+          res = global.RC.auth.adminGrantPro(userId);
+          if (res.ok) global.RC.utils.toast('Granted 30-day Pro Monthly access to ' + res.user.email, 'success');
+        } else if (action === 'revoke') {
+          res = global.RC.auth.adminRevoke(userId);
+          if (res.ok) global.RC.utils.toast('Revoked subscription & credits for ' + res.user.email, 'warning');
+        } else if (action === 'role') {
+          res = global.RC.auth.adminToggleRole(userId);
+          if (res.ok) global.RC.utils.toast(res.user.email + ' is now ' + res.user.role.toUpperCase(), 'info');
+        }
+        if (res && !res.ok) {
+          global.RC.utils.toast(res.error, 'error');
+        }
+        render();
+      });
+    });
+  }
+
+  global.RC.admin = {
+    open: openModal,
+    close: closeModal,
+    render: render
+  };
+})(window);

@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Users: profile edits allowed, but role/plan/credits/subscriptionExpiry are SERVER/ADMIN ONLY!
+    match /users/{userId} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn() && request.auth.uid == userId
+        && request.resource.data.role == 'user'
+        && request.resource.data.plan == 'free'
+        && request.resource.data.credits == 0;
+      allow update: if isAdmin() || (
+        isSignedIn() && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['role', 'plan', 'credits', 'subscriptionExpiry', 'planLabel'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Resumes: private per owner (Admin read-only if needed)
+    match /resumes/{userId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId;
+      allow read: if isAdmin();
+    }
+
+    // Payments: written ONLY by verified backend webhook/function
+    match /payments/{paymentId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow write: if false;
+    }
+
+    // Access Tokens: managed by Admin, redeemed ONLY via backend transaction
+    match /tokens/{tokenId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Global Security Settings: readable by clients, writable only by Admin
+    match /settings/global {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
