@@ -139,7 +139,11 @@
     if (!settings) {
       settings = {
         watermarkEnabled: true,
-        blurShieldEnabled: true
+        blurShieldEnabled: true,
+        upiId: 'resumecraft@okaxis',
+        payeeName: 'ResumeCraft Pro',
+        adminWhatsapp: '919876543210',
+        upiQrImage: ''
       };
       u.safeStorageSet(cfg.STORAGE_KEYS.SETTINGS, settings);
     }
@@ -188,10 +192,14 @@
 
   function getSettings() {
     seedInitialData();
-    return u.safeStorageGet(cfg.STORAGE_KEYS.SETTINGS, {
+    return Object.assign({
       watermarkEnabled: true,
-      blurShieldEnabled: true
-    });
+      blurShieldEnabled: true,
+      upiId: 'resumecraft@okaxis',
+      payeeName: 'ResumeCraft Pro',
+      adminWhatsapp: '919876543210',
+      upiQrImage: ''
+    }, u.safeStorageGet(cfg.STORAGE_KEYS.SETTINGS, {}));
   }
 
   function updateSettings(patch) {
@@ -646,6 +654,107 @@
     return { ok: true, user: usr, token: tok, benefit: getTokenBenefitText(tok) };
   }
 
+  // ---- Pending Manual UPI QR Payment Verification Queue ----
+
+  function submitPendingUpiPayment(planId, utrOrPaymentId, orderId) {
+    const current = getCurrentUser();
+    if (!current) return { ok: false, error: 'Please sign in first.' };
+    const plan = cfg.PLANS.find(function (p) { return p.id === planId; });
+    if (!plan) return { ok: false, error: 'Invalid plan selected.' };
+
+    const cleanUtr = String(utrOrPaymentId || '').trim().replace(/\s+/g, '');
+    if (cleanUtr.length < 6) {
+      return { ok: false, error: 'Please enter a valid UTR / Payment ID (minimum 6 characters).' };
+    }
+
+    const payments = getPayments();
+    if (payments.some(function (p) { return p.utr && String(p.utr).toLowerCase() === cleanUtr.toLowerCase() && p.status !== 'rejected'; })) {
+      return { ok: false, error: 'This UTR / Payment ID has already been submitted.' };
+    }
+
+    const txn = {
+      id: 'TXN_RC_' + Math.floor(100000 + Math.random() * 899999),
+      orderId: orderId || ('RC-' + Math.floor(100000 + Math.random() * 899999)),
+      utr: cleanUtr,
+      userId: current.id,
+      userEmail: current.email,
+      userName: current.name,
+      planId: plan.id,
+      planName: plan.name,
+      method: 'UPI QR',
+      amount: plan.price,
+      status: 'pending',
+      createdAt: new Date().toISOString()
+    };
+    payments.unshift(txn);
+    savePayments(payments);
+    notifyChange();
+    return { ok: true, transaction: txn };
+  }
+
+  function getPendingPaymentsCount() {
+    return getPayments().filter(function (p) { return p.status === 'pending'; }).length;
+  }
+
+  function getUserPendingPayments(userId) {
+    if (!userId) return [];
+    return getPayments().filter(function (p) { return p.userId === userId && p.status === 'pending'; });
+  }
+
+  function adminApprovePayment(txnId) {
+    if (!isAdmin()) return { ok: false, error: 'Admin access required.' };
+    const payments = getPayments();
+    const txn = payments.find(function (p) { return p.id === txnId; });
+    if (!txn) return { ok: false, error: 'Payment record not found.' };
+    if (txn.status !== 'pending') return { ok: false, error: 'This payment is already ' + txn.status + '.' };
+
+    const plan = cfg.PLANS.find(function (p) { return p.id === txn.planId; });
+    if (!plan) return { ok: false, error: 'Plan not found.' };
+
+    const users = getUsers();
+    const usr = users.find(function (u2) { return u2.id === txn.userId; });
+    if (!usr) return { ok: false, error: 'User account not found.' };
+
+    const now = Date.now();
+    if (plan.id === 'single') {
+      usr.credits = (Number(usr.credits) || 0) + 1;
+      if (!isSubscriptionActive(usr)) {
+        usr.plan = 'single';
+        usr.planLabel = 'Single Resume Pass';
+      }
+    } else {
+      const baseTime = (usr.subscriptionExpiry && new Date(usr.subscriptionExpiry).getTime() > now)
+        ? new Date(usr.subscriptionExpiry).getTime()
+        : now;
+      usr.plan = plan.id;
+      usr.planLabel = plan.name;
+      usr.subscriptionExpiry = new Date(baseTime + plan.durationDays * 86400000).toISOString();
+    }
+
+    txn.status = 'paid';
+    txn.verifiedAt = new Date().toISOString();
+    txn.verifiedBy = (getCurrentUser() || {}).email || 'admin';
+
+    saveUsers(users);
+    savePayments(payments);
+    notifyChange();
+    return { ok: true, user: usr, transaction: txn, plan: plan };
+  }
+
+  function adminRejectPayment(txnId) {
+    if (!isAdmin()) return { ok: false, error: 'Admin access required.' };
+    const payments = getPayments();
+    const txn = payments.find(function (p) { return p.id === txnId; });
+    if (!txn) return { ok: false, error: 'Payment record not found.' };
+    if (txn.status !== 'pending') return { ok: false, error: 'Already ' + txn.status + '.' };
+    txn.status = 'rejected';
+    txn.verifiedAt = new Date().toISOString();
+    txn.verifiedBy = (getCurrentUser() || {}).email || 'admin';
+    savePayments(payments);
+    notifyChange();
+    return { ok: true, transaction: txn };
+  }
+
   // ---- Change Listeners ----
   const listeners = [];
   function onChange(fn) {
@@ -688,6 +797,11 @@
     adminToggleToken: adminToggleToken,
     adminDeleteToken: adminDeleteToken,
     redeemToken: redeemToken,
+    submitPendingUpiPayment: submitPendingUpiPayment,
+    getPendingPaymentsCount: getPendingPaymentsCount,
+    getUserPendingPayments: getUserPendingPayments,
+    adminApprovePayment: adminApprovePayment,
+    adminRejectPayment: adminRejectPayment,
     onChange: onChange
   };
 })(window);

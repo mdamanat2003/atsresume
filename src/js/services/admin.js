@@ -96,12 +96,88 @@
       '</tr>';
     }).join('');
 
-    const paymentRows = payments.slice(0, 12).map(function (pay) {
+    const pendingPayments = payments.filter(function (pay) { return pay.status === 'pending'; });
+    const pendingRows = pendingPayments.map(function (pay) {
+      return '<tr class="border-b border-amber-200 hover:bg-amber-50/70">' +
+        '<td class="py-2.5 px-3">' +
+          '<div class="font-mono text-[11px] font-bold text-amber-900">' + u.escapeHtml(pay.orderId || pay.id) + '</div>' +
+          '<div class="text-[10px] text-amber-700">' + u.escapeHtml(u.formatDateTimeShort(pay.createdAt)) + '</div>' +
+        '</td>' +
+        '<td class="py-2.5 px-3">' +
+          '<div class="flex items-center gap-1.5">' +
+            '<code class="font-mono font-extrabold text-xs text-emerald-950 bg-white border border-amber-300 px-2 py-0.5 rounded">' + u.escapeHtml(pay.utr || pay.id) + '</code>' +
+            '<button type="button" data-copy-token="' + u.escapeHtml(pay.utr || pay.id) + '" title="Copy UTR / Payment ID" class="text-amber-700 hover:text-amber-900 text-[11px]"><i class="fa-regular fa-copy"></i></button>' +
+          '</div>' +
+        '</td>' +
+        '<td class="py-2.5 px-3 text-xs text-emerald-950 font-medium">' + u.escapeHtml(pay.userEmail) + '</td>' +
+        '<td class="py-2.5 px-3 text-xs text-emerald-900 font-semibold">' + u.escapeHtml(pay.planName) + '</td>' +
+        '<td class="py-2.5 px-3 text-xs font-extrabold text-emerald-900 text-right">' + u.formatCurrency(pay.amount, '₹') + '</td>' +
+        '<td class="py-2.5 px-3 text-right whitespace-nowrap">' +
+          '<button type="button" data-pay-approve="' + u.escapeHtml(pay.id) + '" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold mr-1 shadow transition"><i class="fa-solid fa-check mr-1"></i>Approve &amp; Grant</button>' +
+          '<button type="button" data-pay-reject="' + u.escapeHtml(pay.id) + '" class="px-2 py-1 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 text-[10px] font-semibold transition">Reject</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+
+    const pendingPanel =
+      '<div class="rounded-xl border p-4 mb-5 ' + (pendingPayments.length ? 'bg-amber-50 border-amber-400 ring-2 ring-amber-300/40' : 'bg-white border-green-200') + '">' +
+        '<div class="flex items-center justify-between flex-wrap gap-2 mb-3">' +
+          '<h3 class="text-xs font-bold uppercase tracking-wider flex items-center gap-2 ' + (pendingPayments.length ? 'text-amber-900' : 'text-emerald-900') + '">' +
+            '<i class="fa-solid fa-bell ' + (pendingPayments.length ? 'text-amber-600 animate-bounce' : 'text-emerald-600') + '"></i>' +
+            'Pending UPI QR Payments' +
+          '</h3>' +
+          '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ' + (pendingPayments.length ? 'bg-rose-600 text-white border-rose-600' : 'bg-green-100 text-emerald-700 border-green-300') + '">' +
+            pendingPayments.length + ' Pending' +
+          '</span>' +
+        '</div>' +
+        (pendingPayments.length
+          ? '<div class="overflow-x-auto"><table class="w-full text-left border-collapse min-w-[680px]">' +
+              '<thead><tr class="border-b border-amber-300 text-[10px] uppercase tracking-wider text-amber-800">' +
+                '<th class="py-2 px-3">Order / Time</th>' +
+                '<th class="py-2 px-3">UTR / Payment ID</th>' +
+                '<th class="py-2 px-3">User Email</th>' +
+                '<th class="py-2 px-3">Plan</th>' +
+                '<th class="py-2 px-3 text-right">Amount</th>' +
+                '<th class="py-2 px-3 text-right">Action</th>' +
+              '</tr></thead>' +
+              '<tbody>' + pendingRows + '</tbody>' +
+            '</table></div>'
+          : '<div class="text-xs text-emerald-700 py-1">No pending payment requests. New QR payment notifications will appear here!</div>') +
+      '</div>';
+
+    const upiSettingsPanel =
+      '<div class="bg-white border border-green-200 rounded-xl p-4 mb-5">' +
+        '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-qrcode text-emerald-600"></i> UPI QR &amp; Notification Settings</h3>' +
+        '<form id="admin-upi-settings-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">' +
+          '<div><label class="rc-label">UPI ID</label><input id="adm-upi-id" class="rc-input py-1.5 text-xs" value="' + u.escapeHtml(settings.upiId || '') + '" placeholder="yourname@okaxis" /></div>' +
+          '<div><label class="rc-label">Payee Name</label><input id="adm-payee-name" class="rc-input py-1.5 text-xs" value="' + u.escapeHtml(settings.payeeName || '') + '" placeholder="ResumeCraft Pro" /></div>' +
+          '<div><label class="rc-label">Admin WhatsApp (with 91)</label><input id="adm-wa-num" class="rc-input py-1.5 text-xs font-mono" value="' + u.escapeHtml(settings.adminWhatsapp || '') + '" placeholder="919876543210" /></div>' +
+          '<div class="flex gap-2">' +
+            '<label for="adm-qr-upload" class="px-2.5 py-1.5 rounded-lg bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs font-semibold cursor-pointer whitespace-nowrap">' + (settings.upiQrImage ? 'Change QR' : 'Upload QR') + '</label>' +
+            '<input id="adm-qr-upload" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />' +
+            '<button type="submit" class="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow">Save</button>' +
+          '</div>' +
+        '</form>' +
+        (settings.upiQrImage ? '<div class="mt-2.5 flex items-center gap-2 text-[11px] text-emerald-700"><i class="fa-solid fa-circle-check text-emerald-600"></i> Custom QR image uploaded. <button type="button" id="adm-qr-remove" class="text-rose-600 font-semibold hover:underline">Remove</button></div>' : '<div class="mt-2 text-[10px] text-emerald-700">Tip: Without a custom QR, checkout automatically generates a scannable UPI QR with exact plan amount from your UPI ID.</div>') +
+      '</div>';
+
+    const paymentRows = payments.slice(0, 15).map(function (pay) {
+      const stCls = pay.status === 'paid'
+        ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
+        : pay.status === 'pending'
+          ? 'bg-amber-100 text-amber-800 border-amber-300'
+          : pay.status === 'rejected'
+            ? 'bg-rose-100 text-rose-700 border-rose-300'
+            : 'bg-green-100 text-emerald-800 border-green-300';
       return '<tr class="border-b border-green-200/70">' +
-        '<td class="py-2.5 px-3 font-mono text-[11px] text-emerald-700">' + u.escapeHtml(pay.id) + '</td>' +
+        '<td class="py-2.5 px-3 font-mono text-[11px] text-emerald-700">' +
+          '<div>' + u.escapeHtml(pay.orderId || pay.id) + '</div>' +
+          (pay.utr ? '<div class="text-[10px] font-bold text-emerald-950">UTR: ' + u.escapeHtml(pay.utr) + '</div>' : '') +
+        '</td>' +
         '<td class="py-2.5 px-3 text-xs text-emerald-900">' + u.escapeHtml(pay.userEmail) + '</td>' +
         '<td class="py-2.5 px-3 text-xs text-emerald-800">' + u.escapeHtml(pay.planName) + '</td>' +
         '<td class="py-2.5 px-3 text-[11px] text-emerald-700">' + u.escapeHtml(pay.method) + '</td>' +
+        '<td class="py-2.5 px-3"><span class="inline-flex px-2 py-0.5 rounded-full border text-[9px] font-bold uppercase ' + stCls + '">' + u.escapeHtml(pay.status) + '</span></td>' +
         '<td class="py-2.5 px-3 text-xs font-semibold text-right ' + (pay.status === 'paid' ? 'text-emerald-700' : 'text-emerald-700') + '">' +
           (pay.amount > 0 ? u.formatCurrency(pay.amount, '₹') : 'Free Grant') +
         '</td>' +
@@ -213,6 +289,12 @@
         '</div>' +
       '</div>' +
 
+      // Pending UPI QR Payments Verification Queue
+      pendingPanel +
+
+      // UPI QR & Notification Settings
+      upiSettingsPanel +
+
       // Access Tokens Panel
       tokenPanel +
 
@@ -252,14 +334,15 @@
         '<div class="overflow-x-auto">' +
           '<table class="w-full text-left border-collapse min-w-[600px]">' +
             '<thead><tr class="border-b border-green-300 text-[10px] uppercase tracking-wider text-emerald-700">' +
-              '<th class="py-2 px-3">Transaction ID</th>' +
+              '<th class="py-2 px-3">Order / UTR</th>' +
               '<th class="py-2 px-3">User Email</th>' +
               '<th class="py-2 px-3">Plan</th>' +
               '<th class="py-2 px-3">Method</th>' +
+              '<th class="py-2 px-3">Status</th>' +
               '<th class="py-2 px-3 text-right">Amount</th>' +
               '<th class="py-2 px-3 text-right">Date</th>' +
             '</tr></thead>' +
-            '<tbody>' + (paymentRows || '<tr><td colspan="6" class="py-6 text-center text-xs text-emerald-600/80">No transactions yet.</td></tr>') + '</tbody>' +
+            '<tbody>' + (paymentRows || '<tr><td colspan="7" class="py-6 text-center text-xs text-emerald-600/80">No transactions yet.</td></tr>') + '</tbody>' +
           '</table>' +
         '</div>' +
       '</div>';
@@ -323,6 +406,61 @@
       blurToggle.addEventListener('change', function (e) {
         global.RC.auth.updateSettings({ blurShieldEnabled: e.target.checked });
         global.RC.utils.toast('Anti-screenshot blur shield ' + (e.target.checked ? 'enabled' : 'disabled') + ' globally.', 'info');
+      });
+    }
+
+    // Approve / Reject pending UPI payments
+    body.querySelectorAll('[data-pay-approve]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const res = global.RC.auth.adminApprovePayment(btn.getAttribute('data-pay-approve'));
+        if (!res.ok) { global.RC.utils.toast(res.error, 'error'); return; }
+        global.RC.utils.toast('Approved & granted ' + res.plan.name + ' to ' + res.user.email + '!', 'success', 4000);
+        render();
+      });
+    });
+    body.querySelectorAll('[data-pay-reject]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const res = global.RC.auth.adminRejectPayment(btn.getAttribute('data-pay-reject'));
+        if (!res.ok) { global.RC.utils.toast(res.error, 'error'); return; }
+        global.RC.utils.toast('Payment rejected.', 'warning');
+        render();
+      });
+    });
+
+    // Save UPI QR & WhatsApp notification settings
+    const upiForm = document.getElementById('admin-upi-settings-form');
+    if (upiForm) {
+      upiForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        global.RC.auth.updateSettings({
+          upiId: document.getElementById('adm-upi-id').value.trim(),
+          payeeName: document.getElementById('adm-payee-name').value.trim() || 'ResumeCraft Pro',
+          adminWhatsapp: document.getElementById('adm-wa-num').value.replace(/\D/g, '')
+        });
+        global.RC.utils.toast('UPI QR & notification settings saved!', 'success');
+        render();
+      });
+    }
+    const qrUpload = document.getElementById('adm-qr-upload');
+    if (qrUpload) {
+      qrUpload.addEventListener('change', function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          global.RC.auth.updateSettings({ upiQrImage: ev.target.result });
+          global.RC.utils.toast('Custom UPI QR image uploaded!', 'success');
+          render();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    const qrRemove = document.getElementById('adm-qr-remove');
+    if (qrRemove) {
+      qrRemove.addEventListener('click', function () {
+        global.RC.auth.updateSettings({ upiQrImage: '' });
+        global.RC.utils.toast('Custom QR removed (using auto-generated UPI QR).', 'info');
+        render();
       });
     }
 

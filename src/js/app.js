@@ -35,6 +35,8 @@
     authModalHint: '',
     pendingTokenCode: '',
     checkoutPlanId: null,
+    checkoutOrderId: '',
+    submittedPayment: null,
     paymentMethod: 'upi', // upi | card
     collapsedSections: {},
     importMode: 'replace', // replace | merge
@@ -248,6 +250,15 @@
 
     if (adminBtn) {
       adminBtn.classList.toggle('hidden', !auth.isAdmin());
+    }
+
+    const pendingBadge = document.getElementById('admin-pending-badge');
+    if (pendingBadge && auth.isAdmin()) {
+      const pCount = auth.getPendingPaymentsCount();
+      pendingBadge.textContent = String(pCount);
+      pendingBadge.classList.toggle('hidden', pCount <= 0);
+    } else if (pendingBadge) {
+      pendingBadge.classList.add('hidden');
     }
 
     if (authLabel) {
@@ -1824,9 +1835,17 @@
     const user = auth.getCurrentUser();
     if (user) {
       const st = auth.getStatusLabel(user);
+      const myPending = auth.getUserPendingPayments(user.id);
+      const pendingNotice = myPending.length
+        ? '<div class="bg-amber-50 border border-amber-300 rounded-xl p-3 mb-3.5 text-xs text-amber-900">' +
+            '<div class="font-bold flex items-center gap-1.5"><i class="fa-solid fa-clock text-amber-600"></i>Payment Pending Verification (' + myPending.length + ')</div>' +
+            '<div class="text-[11px] text-amber-800 mt-1">Order <code>' + u.escapeHtml(myPending[0].orderId || myPending[0].id) + '</code> • UTR: <code class="font-bold">' + u.escapeHtml(myPending[0].utr || '') + '</code> (' + u.escapeHtml(myPending[0].planName) + '). Admin will verify &amp; unlock shortly.</div>' +
+          '</div>'
+        : '';
       titleEl.textContent = 'Your Account';
       subEl.textContent = 'Manage your session and subscription status.';
       body.innerHTML =
+        pendingNotice +
         '<div class="bg-green-50 border border-green-200 rounded-xl p-4 mb-4 flex items-center gap-3">' +
           '<div class="w-11 h-11 rounded-full bg-emerald-600 flex items-center justify-center font-extrabold text-sm text-white shrink-0">' + u.escapeHtml(u.getInitials(user.name)) + '</div>' +
           '<div class="min-w-0 flex-1">' +
@@ -2016,6 +2035,8 @@
   // ---------- Subscription & Checkout Modal ----------
   function openPricingModal() {
     state.checkoutPlanId = null;
+    state.submittedPayment = null;
+    state.checkoutOrderId = '';
     renderPricingModal();
     document.getElementById('pricing-modal').classList.remove('hidden');
   }
@@ -2024,79 +2045,146 @@
     const body = document.getElementById('pricing-modal-body');
     if (!body) return;
 
+    // Confirmation screen after user submits UTR / Payment ID
+    if (state.submittedPayment) {
+      const txn = state.submittedPayment;
+      const settings = auth.getSettings();
+      const waPhone = String(settings.adminWhatsapp || '').replace(/\D/g, '');
+      const waMsg =
+        'Hi Admin, I paid for ResumeCraft Pro!\n' +
+        '• Plan: ' + txn.planName + ' (₹' + txn.amount + ')\n' +
+        '• Order ID: ' + txn.orderId + '\n' +
+        '• UTR / Payment ID: ' + txn.utr + '\n' +
+        '• Account Email: ' + txn.userEmail + '\n' +
+        'Please verify and approve my plan.';
+      const waUrl = waPhone ? ('https://wa.me/' + waPhone + '?text=' + encodeURIComponent(waMsg)) : '';
+
+      body.innerHTML =
+        '<div class="max-w-lg mx-auto text-center py-4">' +
+          '<div class="w-14 h-14 mx-auto rounded-2xl bg-amber-100 border border-amber-300 flex items-center justify-center mb-3">' +
+            '<i class="fa-solid fa-hourglass-half text-2xl text-amber-600"></i>' +
+          '</div>' +
+          '<h3 class="text-lg font-extrabold text-emerald-950 mb-1">Submitted for Admin Verification!</h3>' +
+          '<p class="text-xs text-emerald-700 mb-4">Your payment request is now in the Admin Dashboard queue. Once Admin matches your Payment ID / UTR, your plan unlocks automatically.</p>' +
+          '<div class="bg-green-50 border border-green-200 rounded-xl p-4 text-left space-y-2 mb-4 text-xs">' +
+            '<div class="flex justify-between"><span class="text-emerald-700">Order ID</span><code class="font-mono font-bold text-emerald-950">' + u.escapeHtml(txn.orderId) + '</code></div>' +
+            '<div class="flex justify-between"><span class="text-emerald-700">UTR / Payment ID</span><code class="font-mono font-extrabold text-emerald-950">' + u.escapeHtml(txn.utr) + '</code></div>' +
+            '<div class="flex justify-between"><span class="text-emerald-700">Plan &amp; Amount</span><strong class="text-emerald-950">' + u.escapeHtml(txn.planName) + ' (' + u.formatCurrency(txn.amount, '₹') + ')</strong></div>' +
+            '<div class="flex justify-between"><span class="text-emerald-700">Account Email</span><span class="text-emerald-900">' + u.escapeHtml(txn.userEmail) + '</span></div>' +
+            '<div class="flex justify-between"><span class="text-emerald-700">Status</span><span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold uppercase">Pending Verification</span></div>' +
+          '</div>' +
+          '<div class="flex flex-col sm:flex-row gap-2 justify-center">' +
+            (waUrl
+              ? '<a href="' + u.escapeHtml(waUrl) + '" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow inline-flex items-center justify-center gap-2"><i class="fa-brands fa-whatsapp text-sm"></i>Notify Admin on WhatsApp</a>'
+              : '') +
+            '<button type="button" id="btn-close-submitted" class="px-5 py-2.5 rounded-xl bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs font-bold">Done</button>' +
+          '</div>' +
+        '</div>';
+
+      const doneBtn = document.getElementById('btn-close-submitted');
+      if (doneBtn) {
+        doneBtn.addEventListener('click', function () {
+          state.submittedPayment = null;
+          state.checkoutPlanId = null;
+          document.getElementById('pricing-modal').classList.add('hidden');
+        });
+      }
+      return;
+    }
+
     if (state.checkoutPlanId) {
       const plan = cfg.PLANS.find(function (p) { return p.id === state.checkoutPlanId; });
       if (!plan) return;
-      const isUpi = state.paymentMethod === 'upi';
+      if (!state.checkoutOrderId) {
+        state.checkoutOrderId = 'RC-' + Math.floor(100000 + Math.random() * 899999);
+      }
+      const settings = auth.getSettings();
+      const upiId = (settings.upiId || 'resumecraft@okaxis').trim();
+      const payeeName = (settings.payeeName || 'ResumeCraft Pro').trim();
+      const upiDeepLink = 'upi://pay?pa=' + encodeURIComponent(upiId) +
+        '&pn=' + encodeURIComponent(payeeName) +
+        '&am=' + encodeURIComponent(String(plan.price)) +
+        '&cu=INR&tn=' + encodeURIComponent(state.checkoutOrderId);
+      const qrSrc = settings.upiQrImage
+        ? settings.upiQrImage
+        : ('https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=' + encodeURIComponent(upiDeepLink));
 
       body.innerHTML =
         '<button type="button" id="btn-back-plans" class="text-xs text-emerald-700 hover:text-emerald-950 mb-4 inline-flex items-center gap-1.5"><i class="fa-solid fa-arrow-left"></i> Back to Plans</button>' +
         '<div class="grid grid-cols-1 md:grid-cols-5 gap-5">' +
-          '<div class="md:col-span-2 bg-green-50 border border-green-200 rounded-xl p-4 h-fit">' +
-            '<div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-1">Order Summary</div>' +
+          // Left: QR Code
+          '<div class="md:col-span-2 bg-green-50 border border-green-200 rounded-xl p-4 text-center flex flex-col items-center">' +
+            '<div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-1">Step 1: Scan &amp; Pay</div>' +
             '<div class="text-base font-extrabold text-emerald-950">' + u.escapeHtml(plan.name) + '</div>' +
-            '<p class="text-[11px] text-emerald-700 mt-1 mb-4">' + u.escapeHtml(plan.tagline) + '</p>' +
-            '<div class="border-t border-green-200 pt-3 flex items-baseline justify-between">' +
-              '<span class="text-xs text-emerald-700">Total Payable</span>' +
-              '<span class="text-2xl font-extrabold text-emerald-950">' + u.formatCurrency(plan.price, plan.currency) + '</span>' +
+            '<div class="text-2xl font-black text-emerald-700 mb-3">' + u.formatCurrency(plan.price, plan.currency) + '</div>' +
+            '<div class="bg-white p-2.5 rounded-xl border border-green-300 shadow-sm mb-3">' +
+              '<img src="' + qrSrc + '" alt="UPI QR Code" width="180" height="180" class="w-44 h-44 object-contain block" />' +
             '</div>' +
-            '<div class="mt-3 text-[10px] text-emerald-700 flex items-center gap-1.5"><i class="fa-solid fa-lock"></i>Ready for Razorpay / Cashfree webhook verification in production.</div>' +
+            '<div class="w-full flex items-center justify-between gap-2 bg-white border border-green-200 rounded-lg px-2.5 py-1.5 text-[11px] mb-2">' +
+              '<code class="font-mono font-bold text-emerald-950 truncate">' + u.escapeHtml(upiId) + '</code>' +
+              '<button type="button" id="btn-copy-upi" class="text-emerald-600 hover:text-emerald-800 font-bold shrink-0">Copy</button>' +
+            '</div>' +
+            '<a href="' + u.escapeHtml(upiDeepLink) + '" class="w-full py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition">' +
+              '<i class="fa-solid fa-mobile-screen-button"></i> Open in UPI App (Mobile)' +
+            '</a>' +
           '</div>' +
-          '<div class="md:col-span-3 bg-green-50 border border-green-200 rounded-xl p-4">' +
-            '<div class="text-xs font-bold text-emerald-950 mb-3">Choose Payment Method</div>' +
-            '<div class="flex gap-2 mb-4">' +
-              '<button type="button" data-pay-method="upi" class="flex-1 py-2.5 rounded-lg border text-xs font-bold transition ' + (isUpi ? 'bg-emerald-100 border-emerald-600 text-emerald-950' : 'bg-white border-green-200 text-emerald-700') + '"><i class="fa-solid fa-mobile-screen-button mr-1.5"></i>UPI (GPay / PhonePe)</button>' +
-              '<button type="button" data-pay-method="card" class="flex-1 py-2.5 rounded-lg border text-xs font-bold transition ' + (!isUpi ? 'bg-emerald-100 border-emerald-600 text-emerald-950' : 'bg-white border-green-200 text-emerald-700') + '"><i class="fa-regular fa-credit-card mr-1.5"></i>Debit / Credit Card</button>' +
+          // Right: Submit UTR / Payment ID
+          '<div class="md:col-span-3 bg-green-50 border border-green-200 rounded-xl p-4 flex flex-col">' +
+            '<div class="text-[10px] font-bold uppercase tracking-wider text-emerald-600 mb-1">Step 2: Enter Payment ID for Approval</div>' +
+            '<div class="text-sm font-extrabold text-emerald-950 mb-3">Notify Admin &amp; Verify Matching Payment ID</div>' +
+            '<div class="bg-white border border-green-200 rounded-lg p-3 mb-3.5 text-xs flex items-center justify-between">' +
+              '<span class="text-emerald-700">Your Order Ref ID</span>' +
+              '<code class="font-mono font-extrabold text-emerald-950">' + u.escapeHtml(state.checkoutOrderId) + '</code>' +
             '</div>' +
-            (isUpi
-              ? '<div class="space-y-3">' +
-                  '<div><label class="rc-label">UPI ID</label><input id="pay-upi-id" class="rc-input" value="demo@okaxis" placeholder="yourname@okaxis" /></div>' +
-                  '<div class="p-3 rounded-lg bg-white border border-green-200 text-[11px] text-emerald-700 flex items-center gap-3">' +
-                    '<i class="fa-solid fa-qrcode text-2xl text-emerald-600"></i>' +
-                    '<span>Demo sandbox checkout — clicking Pay immediately activates your plan &amp; logs the transaction in Admin Dashboard.</span>' +
-                  '</div>' +
-                '</div>'
-              : '<div class="space-y-3">' +
-                  '<div><label class="rc-label">Card Number</label><input id="pay-card-num" class="rc-input font-mono" value="4242 •••• •••• 4242" /></div>' +
-                  '<div class="grid grid-cols-2 gap-3">' +
-                    '<div><label class="rc-label">Expiry</label><input class="rc-input font-mono" value="12/28" /></div>' +
-                    '<div><label class="rc-label">CVV</label><input class="rc-input font-mono" value="123" /></div>' +
-                  '</div>' +
-                '</div>') +
-            '<button type="button" id="btn-confirm-payment" class="mt-5 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold shadow-lg shadow-emerald-600/25 transition">' +
-              '<i class="fa-solid fa-shield-check mr-1.5"></i>Pay ' + u.formatCurrency(plan.price, plan.currency) + ' &amp; Unlock Instantly' +
-            '</button>' +
+            '<div id="upi-submit-error" class="hidden mb-3 px-3 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-xs font-medium"></div>' +
+            '<form id="upi-utr-form" class="space-y-3 flex-1">' +
+              '<div>' +
+                '<label class="rc-label">UTR / UPI Transaction ID / Payment ID <span class="text-rose-600">*</span></label>' +
+                '<input id="input-utr-id" class="rc-input font-mono font-bold text-sm" placeholder="e.g. 436182904512" required />' +
+                '<p class="text-[10px] text-emerald-700 mt-1">GPay / PhonePe / Paytm receipt mein 12-digit UTR ya Transaction ID milega.</p>' +
+              '</div>' +
+              '<button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold shadow-lg shadow-emerald-600/25 transition">' +
+                '<i class="fa-solid fa-paper-plane mr-1.5"></i>I Have Paid — Notify Admin' +
+              '</button>' +
+            '</form>' +
+            '<div class="mt-4 pt-3 border-t border-green-200 text-[11px] text-emerald-700 space-y-1">' +
+              '<div><i class="fa-solid fa-bell text-amber-600 mr-1.5"></i>Admin ko notification aur <strong>Pending Payments Queue</strong> mein aapka Payment ID turant dikhega.</div>' +
+              '<div><i class="fa-solid fa-check-double text-emerald-600 mr-1.5"></i>Verify hote hi aapka <strong>' + u.escapeHtml(plan.name) + '</strong> plan activate ho jayega!</div>' +
+            '</div>' +
           '</div>' +
         '</div>';
 
       document.getElementById('btn-back-plans').addEventListener('click', function () {
         state.checkoutPlanId = null;
+        state.checkoutOrderId = '';
         renderPricingModal();
       });
-      body.querySelectorAll('[data-pay-method]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          state.paymentMethod = btn.getAttribute('data-pay-method');
-          renderPricingModal();
-        });
+      document.getElementById('btn-copy-upi').addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(upiId).catch(function () {});
+        }
+        u.toast('Copied UPI ID: ' + upiId, 'info', 2000);
       });
-      document.getElementById('btn-confirm-payment').addEventListener('click', function () {
+      document.getElementById('upi-utr-form').addEventListener('submit', function (e) {
+        e.preventDefault();
         if (!auth.getCurrentUser()) {
           document.getElementById('pricing-modal').classList.add('hidden');
-          openAuthModal('signin', 'Sign in first so we can link your purchase to your account.');
+          openAuthModal('signin', 'Sign in first so we can link your payment to your account.');
           return;
         }
-        const label = state.paymentMethod === 'upi'
-          ? 'UPI (' + ((document.getElementById('pay-upi-id') || {}).value || 'UPI') + ')'
-          : 'Card (•••• 4242)';
-        const res = auth.activatePlan(plan.id, label);
+        const errBox = document.getElementById('upi-submit-error');
+        const utrVal = document.getElementById('input-utr-id').value;
+        const res = auth.submitPendingUpiPayment(plan.id, utrVal, state.checkoutOrderId);
         if (!res.ok) {
-          u.toast(res.error, 'error');
+          errBox.textContent = res.error;
+          errBox.classList.remove('hidden');
           return;
         }
-        document.getElementById('pricing-modal').classList.add('hidden');
-        state.checkoutPlanId = null;
+        state.submittedPayment = res.transaction;
+        state.checkoutOrderId = '';
         updateAuthUI();
-        u.toast(plan.name + ' activated! All watermarks & locks removed.', 'success', 4200);
+        renderPricingModal();
+        u.toast('Payment submitted! Admin notified for verification.', 'success', 4200);
       });
       return;
     }
