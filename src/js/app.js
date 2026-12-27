@@ -1769,7 +1769,7 @@
     const zip = new global.JSZip();
     const files = [
       'index.html', 'builder.html', 'README.md', '.env.example', '.gitignore',
-      'netlify.toml', 'vercel.json', 'robots.txt', 'sitemap.xml', 'site.webmanifest',
+      'netlify.toml', 'vercel.json', 'robots.txt', 'sitemap.xml', 'site.webmanifest', 'sw.js',
       'assets/favicon.svg', 'assets/og-banner.svg',
       'docs/ARCHITECTURE.md',
       'src/styles/styles.css', 'src/styles/landing.css',
@@ -1778,7 +1778,7 @@
       'src/js/features/parser.js', 'src/js/features/templates.js',
       'src/js/features/pdf-export.js', 'src/js/features/spellcheck.js',
       'src/js/services/auth.js', 'src/js/services/security.js',
-      'src/js/services/admin.js', 'src/js/app.js',
+      'src/js/services/admin.js', 'src/js/services/pwa.js', 'src/js/app.js',
       'backend/firestore.rules',
       'backend/api/create-order.js', 'backend/api/verify-payment.js',
       'backend/api/razorpay-webhook.js'

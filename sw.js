@@ -1,0 +1,62 @@
+/**
+ * ResumeCraft Pro — Lightweight Service Worker (PWA Support)
+ * Strategy: Network-First for HTML/JS/CSS (always fresh updates),
+ * Cache fallback when temporarily offline.
+ */
+const CACHE_NAME = 'resumecraft-pro-v2.8';
+const PRECACHE_URLS = [
+  './',
+  './index.html',
+  './builder.html',
+  './site.webmanifest',
+  './assets/favicon.svg',
+  './assets/icon-192.png',
+  './assets/icon-512.png'
+];
+
+self.addEventListener('install', function (event) {
+  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(function (cache) {
+      return cache.addAll(PRECACHE_URLS).catch(function () {});
+    })
+  );
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(
+        keys.filter(function (k) { return k !== CACHE_NAME; })
+            .map(function (k) { return caches.delete(k); })
+      );
+    }).then(function () {
+      return self.clients.claim();
+    })
+  );
+});
+
+self.addEventListener('fetch', function (event) {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  const url = new URL(req.url);
+  // Ignore cross-origin CDNs/APIs
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    fetch(req).then(function (res) {
+      if (res && res.status === 200) {
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then(function (cache) {
+          cache.put(req, clone).catch(function () {});
+        });
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(req).then(function (cached) {
+        return cached || caches.match('./index.html');
+      });
+    })
+  );
+});
