@@ -1768,10 +1768,11 @@
     }
     const zip = new global.JSZip();
     const files = [
-      'index.html', 'README.md', '.env.example', '.gitignore',
-      'netlify.toml', 'vercel.json', 'assets/favicon.svg',
+      'index.html', 'builder.html', 'README.md', '.env.example', '.gitignore',
+      'netlify.toml', 'vercel.json', 'robots.txt', 'sitemap.xml', 'site.webmanifest',
+      'assets/favicon.svg', 'assets/og-banner.svg',
       'docs/ARCHITECTURE.md',
-      'src/styles/styles.css',
+      'src/styles/styles.css', 'src/styles/landing.css',
       'src/js/core/config.js', 'src/js/core/utils.js',
       'src/js/data/departments.js',
       'src/js/features/parser.js', 'src/js/features/templates.js',
@@ -2611,13 +2612,42 @@
     });
   }
 
+  function applyQueryParams() {
+    try {
+      const qs = new URLSearchParams(global.location ? global.location.search : '');
+      const tpl = qs.get('tpl');
+      if (tpl && tpls.LIST.some(function (t) { return t.id === tpl; })) {
+        state.design.templateId = tpl;
+        saveDesign();
+      }
+      const dept = qs.get('dept');
+      if (dept && depts.LIST.some(function (d) { return d.id === dept; })) {
+        const dObj = depts.getById(dept);
+        state.resume.department = dObj.id;
+        state.design.accent = dObj.accent;
+        saveResume();
+        saveDesign();
+      }
+      const tab = qs.get('tab');
+      if (tab && ['content', 'import', 'templates', 'design'].indexOf(tab) !== -1) {
+        switchTab(tab);
+      }
+      const modal = qs.get('modal');
+      if (modal === 'auth') setTimeout(function () { openAuthModal('signin'); }, 120);
+      else if (modal === 'pricing') setTimeout(function () { openPricingModal(); }, 120);
+    } catch (err) {}
+  }
+
   function init() {
     loadInitialState();
+    applyQueryParams();
     renderHeaderDeptSelect();
     bindGlobalEvents();
     sec.init();
     updateAuthUI();
-    switchTab('content');
+    if (!global.location || !new URLSearchParams(global.location.search).get('tab')) {
+      switchTab('content');
+    }
     renderPreview();
   }
 

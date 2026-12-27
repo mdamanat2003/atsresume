@@ -1,0 +1,102 @@
+/* =====================================================================
+ * ResumeCraft Pro — SaaS Landing Page Styles
+ * Light green, crisp white & emerald aesthetic inspired by FlowCV / Resume.io
+ * ===================================================================== */
+
+html {
+  scroll-behavior: smooth;
+  height: auto;
+}
+
+body.rc-landing {
+  height: auto;
+  min-height: 100vh;
+  background-color: #f0fdf4;
+  color: #052e16;
+  overflow-x: hidden;
+}
+
+.rc-hero-bg {
+  background:
+    radial-gradient(ellipse 80% 55% at 75% 15%, rgba(16, 185, 129, 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 10% 80%, rgba(134, 239, 172, 0.35), transparent 60%),
+    linear-gradient(180deg, #f0fdf4 0%, #ecfdf5 65%, #ffffff 100%);
+}
+
+.rc-hero-mockup {
+  position: relative;
+  width: 100%;
+  max-width: 410px;
+  aspect-ratio: 210 / 285;
+  margin: 0 auto;
+  border-radius: 14px;
+  background: #ffffff;
+  overflow: hidden;
+  box-shadow:
+    0 30px 70px -15px rgba(6, 78, 59, 0.22),
+    0 0 0 1px rgba(22, 163, 74, 0.2);
+}
+
+.rc-hero-scaler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 794px;
+  min-height: 1122px;
+  transform-origin: top left;
+  pointer-events: none;
+  user-select: none;
+}
+
+@keyframes rcFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+.rc-float-badge {
+  animation: rcFloat 4.2s ease-in-out infinite;
+}
+.rc-float-badge-delay {
+  animation: rcFloat 4.8s ease-in-out infinite;
+  animation-delay: 1.2s;
+}
+
+/* Live mini A4 preview cards inside Landing Template Gallery */
+.rc-lp-thumb-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 210 / 280;
+  background: #ffffff;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 10px 26px rgba(6, 78, 59, 0.12), 0 0 0 1px rgba(22, 163, 74, 0.16);
+}
+.rc-lp-thumb-scaler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 794px;
+  min-height: 1122px;
+  transform-origin: top left;
+  pointer-events: none;
+  user-select: none;
+}
+
+.rc-faq-item summary {
+  list-style: none;
+  cursor: pointer;
+}
+.rc-faq-item summary::-webkit-details-marker {
+  display: none;
+}
+.rc-faq-item[open] .rc-faq-icon {
+  transform: rotate(45deg);
+}
+.rc-faq-icon {
+  transition: transform 0.2s ease;
+}
+
+.rc-grid-dots {
+  background-image: radial-gradient(rgba(22, 163, 74, 0.16) 1px, transparent 1px);
+  background-size: 22px 22px;
+}

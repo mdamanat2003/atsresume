@@ -2,7 +2,8 @@
 
 ```text
 ResumeCraft/
-├── index.html                  # App entry point (root required for static hosting)
+├── index.html                  # SaaS Homepage / Landing Page (links to builder.html)
+├── builder.html                # Full Resume Builder Workspace (supports ?tpl=, ?dept=, ?tab=, ?modal=)
 ├── README.md                   # Quick start, demo credentials & feature list
 ├── .env.example                # Secret placeholders for Firebase & Razorpay
 ├── .gitignore                  # Ignores secrets, OS junk & temporary files
@@ -14,7 +15,8 @@ ResumeCraft/
 │
 ├── src/                        # Zero-build frontend source code
 │   ├── styles/
-│   │   └── styles.css          # Light green UI theme, 8 A4 templates & print lock
+│   │   ├── styles.css          # Light green UI theme, 8 A4 templates & print lock
+│   │   └── landing.css         # Homepage hero, live mini-previews & FAQ styles
 │   └── js/
 │       ├── core/               # App constants, plans & pure helpers
 │       │   ├── config.js

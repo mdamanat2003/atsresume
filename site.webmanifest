@@ -1,0 +1,16 @@
+{
+  "name": "ResumeCraft Pro — All-Department ATS Resume Builder",
+  "short_name": "ResumeCraft",
+  "description": "Build job-winning, text-selectable A4 resumes with clickable links, 8 Photo & ATS templates, smart PDF/DOCX auto-fill, and built-in spell check.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f0fdf4",
+  "theme_color": "#16a34a",
+  "icons": [
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

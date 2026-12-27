@@ -8,10 +8,11 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete architecture d
 
 ```text
 ResumeCraft/
-├── index.html                  # App entry point (root for static hosting)
+├── index.html                  # SaaS Homepage / Landing Page (FlowCV-inspired)
+├── builder.html                # Full Resume Builder Workspace
 ├── assets/favicon.svg          # Brand icon
 ├── src/
-│   ├── styles/styles.css       # Light green theme, 8 templates & print lock
+│   ├── styles/                 # styles.css (builder/templates), landing.css (homepage)
 │   └── js/
 │       ├── core/               # config.js, utils.js
 │       ├── data/               # departments.js (8 presets + samples)

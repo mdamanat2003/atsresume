@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Editor — ResumeCraft Pro ATS Resume Builder</title>
+  <meta name="description" content="Edit your ATS-friendly resume live with split-screen A4 preview, PDF/DOCX auto-fill parser, categorized skills, spell check, 8 templates, and clickable selectable PDF download." />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#16a34a" />
+  <link rel="canonical" href="https://mdamanat2003.github.io/ResumeCraft/builder.html" />
+  <link rel="manifest" href="site.webmanifest" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Resume Editor — ResumeCraft Pro" />
+  <meta property="og:description" content="Build, customize, proofread, and export text-selectable A4 resumes with clickable links." />
+  <meta property="og:image" content="https://mdamanat2003.github.io/ResumeCraft/assets/og-banner.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+
+  <!-- Google Fonts (4 selectable resume fonts) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Merriweather:wght@400;700;900&family=Playfair+Display:wght@500;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+
+  <!-- FontAwesome 6 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Free Client-Side Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <link rel="stylesheet" href="src/styles/styles.css?v=2.5" />
+</head>
+<body class="bg-green-50 text-emerald-950 h-screen flex flex-col overflow-hidden">
+
+  <!-- Strict Print Block Message (Shown only if unpaid user forces browser print) -->
+  <div class="rc-print-blocked-notice">
+    <h1 style="font-size:28px;font-weight:800;margin-bottom:12px;">ResumeCraft Pro — Printing Locked</h1>
+    <p style="font-size:15px;color:#475569;max-width:480px;margin:0 auto;">
+      Direct browser printing is disabled for free and unauthenticated previews. Please sign in and activate a pass or Pro subscription to download a clean, watermark-free A4 PDF.
+    </p>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="h-14 shrink-0 bg-white/95 border-b border-green-200 px-3 sm:px-5 flex items-center justify-between gap-2 z-30">
+    <!-- Brand (links back to Homepage) -->
+    <a href="index.html" title="Back to Homepage" class="flex items-center gap-2.5 min-w-0 hover:opacity-85 transition">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
+        <i class="fa-solid fa-file-signature text-white text-sm"></i>
+      </div>
+      <div class="leading-tight min-w-0">
+        <div class="flex items-center gap-1.5">
+          <span class="font-extrabold text-sm tracking-tight text-emerald-950 truncate">ResumeCraft</span>
+          <span class="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded bg-emerald-100 text-emerald-700 border border-emerald-300">PRO</span>
+        </div>
+        <div class="hidden sm:block text-[10px] text-emerald-700">← Back to Homepage</div>
+      </div>
+    </a>
+
+    <!-- Center Department Selector (Desktop) -->
+    <div class="hidden xl:flex items-center gap-2 bg-green-100/80 border border-green-200 rounded-lg px-2.5 py-1">
+      <i class="fa-solid fa-briefcase text-emerald-600 text-xs"></i>
+      <span class="text-[10px] font-semibold uppercase tracking-wider text-emerald-700">Preset:</span>
+      <select id="header-department-select" class="bg-transparent text-xs font-semibold text-emerald-950 focus:outline-none cursor-pointer pr-2"></select>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <!-- Security Status Chip (lg+) -->
+      <div id="security-status-chip" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 border border-amber-300">
+        <i class="fa-solid fa-shield-halved text-amber-600"></i>
+        <span class="text-amber-800">Protected Preview</span>
+      </div>
+
+      <!-- Utilities Dropdown Button -->
+      <div class="relative">
+        <button id="btn-utilities-menu" type="button" title="Workspace Utilities" class="h-8 px-2.5 rounded-lg bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs font-medium inline-flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-toolbox text-emerald-800"></i>
+          <span class="hidden md:inline">Tools</span>
+        </button>
+        <div id="utilities-dropdown" class="hidden absolute right-0 mt-1.5 w-56 bg-white border border-green-300 rounded-xl shadow-2xl p-1.5 z-50">
+          <button type="button" id="util-load-sample" class="w-full text-left px-3 py-2 rounded-lg hover:bg-green-100 text-xs text-emerald-900 flex items-center gap-2.5"><i class="fa-solid fa-wand-magic-sparkles text-emerald-600 w-4"></i> Load Sample Data</button>
+          <button type="button" id="util-save-json" class="w-full text-left px-3 py-2 rounded-lg hover:bg-green-100 text-xs text-emerald-900 flex items-center gap-2.5"><i class="fa-solid fa-download text-emerald-600 w-4"></i> Save JSON Backup</button>
+          <button type="button" id="util-load-json" class="w-full text-left px-3 py-2 rounded-lg hover:bg-green-100 text-xs text-emerald-900 flex items-center gap-2.5"><i class="fa-solid fa-upload text-sky-600 w-4"></i> Load JSON Backup</button>
+          <button type="button" id="util-export-zip" class="w-full text-left px-3 py-2 rounded-lg hover:bg-green-100 text-xs text-emerald-900 flex items-center gap-2.5"><i class="fa-solid fa-file-zipper text-violet-600 w-4"></i> Download Source .ZIP</button>
+          <div class="my-1 border-t border-green-200"></div>
+          <button type="button" id="util-clear-all" class="w-full text-left px-3 py-2 rounded-lg hover:bg-rose-100 text-xs text-rose-700 flex items-center gap-2.5"><i class="fa-solid fa-trash-can w-4"></i> Clear All Data</button>
+        </div>
+      </div>
+
+      <!-- Hidden JSON file input -->
+      <input id="input-load-json" type="file" accept=".json,application/json" class="hidden" />
+
+      <!-- Admin Button (Only visible when logged in as admin) -->
+      <button id="btn-open-admin" type="button" class="hidden h-8 px-2.5 rounded-lg bg-purple-100 hover:bg-purple-200 border border-purple-300 text-purple-800 text-xs font-semibold inline-flex items-center gap-1.5 transition">
+        <i class="fa-solid fa-gauge-high"></i>
+        <span class="hidden sm:inline">Admin</span>
+      </button>
+
+      <!-- Upgrade / Plan Button -->
+      <button id="btn-open-pricing" type="button" class="h-8 px-2.5 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 transition">
+        <i class="fa-solid fa-crown text-amber-600"></i>
+        <span class="hidden md:inline" id="pricing-btn-label">Upgrade</span>
+      </button>
+
+      <!-- Auth / Account Button -->
+      <button id="btn-open-auth" type="button" class="h-8 px-2.5 rounded-lg bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-950 text-xs font-semibold inline-flex items-center gap-1.5 transition">
+        <i class="fa-solid fa-user-circle text-emerald-600"></i>
+        <span id="auth-btn-label" class="max-w-[96px] truncate hidden sm:inline">Sign In</span>
+      </button>
+
+      <!-- Primary Download PDF CTA -->
+      <button id="btn-download-pdf" type="button" class="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-emerald-600/25 transition">
+        <i class="fa-solid fa-file-arrow-down"></i>
+        <span class="hidden sm:inline">Download PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile View Switcher -->
+  <div class="lg:hidden flex items-center bg-white border-b border-green-200 p-1.5 gap-1.5 shrink-0">
+    <button id="mobile-tab-editor" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5">
+      <i class="fa-solid fa-pen-to-square"></i> Editor
+    </button>
+    <button id="mobile-tab-preview" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-green-100/80 flex items-center justify-center gap-1.5">
+      <i class="fa-solid fa-eye"></i> Live A4 Preview
+    </button>
+  </div>
+
+  <!-- Split-Screen Main Workspace -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- LEFT: Dark-Mode Structured Form Editor -->
+    <aside id="editor-pane" class="w-full lg:w-[46%] xl:w-[44%] flex flex-col border-r border-green-200 bg-green-50 overflow-hidden">
+
+      <!-- Editor Primary Tabs -->
+      <div class="shrink-0 bg-green-50/90 border-b border-green-200 px-3 pt-2 flex items-center gap-1 overflow-x-auto">
+        <button data-editor-tab="content" class="editor-tab-btn px-3 py-2 text-xs font-bold border-b-2 border-emerald-600 text-emerald-950 whitespace-nowrap inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-list-check text-emerald-600"></i> Content
+        </button>
+        <button data-editor-tab="import" class="editor-tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-emerald-700 hover:text-emerald-900 whitespace-nowrap inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i> Auto-Fill Parser
+        </button>
+        <button data-editor-tab="templates" class="editor-tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-emerald-700 hover:text-emerald-900 whitespace-nowrap inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-layer-group text-emerald-600"></i> Templates (8)
+        </button>
+        <button data-editor-tab="design" class="editor-tab-btn px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-emerald-700 hover:text-emerald-900 whitespace-nowrap inline-flex items-center gap-1.5">
+          <i class="fa-solid fa-palette text-pink-600"></i> Design &amp; Photo
+        </button>
+      </div>
+
+      <!-- Auto-Fill Summary Banner (shown after parsing) -->
+      <div id="autofill-banner" class="hidden shrink-0 bg-amber-50 border-b border-amber-300 px-3.5 py-2.5"></div>
+
+      <!-- Scrollable Tab Body -->
+      <div class="flex-1 overflow-y-auto rc-scroll p-3.5 sm:p-4 space-y-4">
+        <div id="tab-content-panel"></div>
+        <div id="tab-import-panel" class="hidden"></div>
+        <div id="tab-templates-panel" class="hidden"></div>
+        <div id="tab-design-panel" class="hidden"></div>
+      </div>
+    </aside>
+
+    <!-- RIGHT: Live A4 Preview Pane -->
+    <main id="preview-pane" class="hidden lg:flex flex-1 flex-col bg-white overflow-hidden">
+      <!-- Preview Toolbar -->
+      <div class="h-11 shrink-0 bg-white/95 border-b border-green-200 px-3.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-[11px] font-semibold text-emerald-700 hidden sm:inline">Template:</span>
+          <span id="preview-tpl-name" class="text-xs font-bold text-emerald-950 truncate">Modern Split</span>
+          <span id="preview-tpl-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 shrink-0">With Photo</span>
+          <button id="btn-toggle-onepage" type="button" title="Toggle Automatic 1-Page A4 Fit" class="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-100 text-emerald-800 border border-green-300 hover:bg-green-200 transition shrink-0">
+            <i class="fa-solid fa-file-lines text-emerald-600"></i>
+            <span id="onepage-status-text">1-Page Fit</span>
+          </button>
+          <button id="btn-open-spellcheck" type="button" title="Scan resume for spelling mistakes &amp; typos" class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition shrink-0">
+            <i class="fa-solid fa-spell-check text-emerald-600"></i>
+            <span id="spellcheck-badge-text">Spelling ✓</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="zoom-out" type="button" title="Zoom Out" class="w-7 h-7 rounded-md bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs flex items-center justify-center transition">
+            <i class="fa-solid fa-minus"></i>
+          </button>
+          <span id="zoom-readout" class="text-[11px] font-mono text-emerald-800 w-11 text-center select-none">Fit</span>
+          <button id="zoom-in" type="button" title="Zoom In" class="w-7 h-7 rounded-md bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs flex items-center justify-center transition">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+          <button id="zoom-fit" type="button" class="h-7 px-2.5 rounded-md bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-[11px] font-semibold transition">Fit</button>
+        </div>
+      </div>
+
+      <!-- Canvas Background & Scaled A4 Sheet -->
+      <div id="preview-canvas-bg" class="flex-1 overflow-auto rc-scroll flex justify-center items-start p-4 sm:p-6">
+        <div id="preview-scale-outer" class="flex justify-center" style="width:100%;">
+          <div id="preview-scale-wrap" class="rc-a4-scale-wrap">
+            <div id="preview-stage" class="rc-a4-frame">
+              <!-- Live Resume Rendered Here -->
+              <div id="resume-preview-root"></div>
+
+              <!-- Dynamic Diagonal Watermark Overlay -->
+              <div id="preview-watermark" class="hidden"></div>
+
+              <!-- Anti-Screenshot Blur Shield -->
+              <div id="preview-blur-shield" class="hidden">
+                <div class="w-14 h-14 rounded-2xl bg-emerald-100 border border-emerald-400 flex items-center justify-center mb-4">
+                  <i class="fa-solid fa-eye-slash text-2xl text-emerald-700"></i>
+                </div>
+                <h3 class="text-lg font-extrabold text-emerald-950 mb-1.5">Preview Protected</h3>
+                <p class="text-xs text-emerald-800 max-w-xs leading-relaxed mb-4">
+                  Window focus changed. Anti-screenshot protection shields unpaid previews automatically. Return focus or upgrade for clean A4 PDF downloads.
+                </p>
+                <button type="button" onclick="window.RC.app.openPricing()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg">
+                  <i class="fa-solid fa-crown mr-1.5 text-amber-700"></i> Unlock Clean Export
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Paste Resume Text Modal -->
+  <div id="paste-modal" class="hidden fixed inset-0 z-50 bg-emerald-950/35 rc-modal-overlay flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-white border border-green-300 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 border-b border-green-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-emerald-950 flex items-center gap-2"><i class="fa-solid fa-paste text-emerald-600"></i> Paste Resume Text</h2>
+          <p class="text-[11px] text-emerald-700 mt-0.5">Ideal for scanned PDFs, LinkedIn exports, or text copied from Word/Docs.</p>
+        </div>
+        <button type="button" data-close-modal="paste-modal" class="text-emerald-700 hover:text-emerald-950 text-lg px-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-5 flex-1 overflow-y-auto">
+        <textarea id="paste-resume-textarea" rows="13" class="rc-textarea font-mono text-xs" placeholder="Paste your full resume text here...&#10;&#10;Example:&#10;Jane Doe&#10;Senior Analyst&#10;jane@email.com | +91 98765 43210 | Mumbai, India&#10;&#10;EXPERIENCE&#10;Senior Analyst | Acme Corp | Jan 2022 – Present&#10;• Delivered dashboards...&#10;&#10;ADDITIONAL INFORMATION&#10;Languages: English (Fluent - Voice, Chat & Email), Hindi (Native)&#10;Certifications: Google Analytics (Google, 2025)"></textarea>
+      </div>
+      <div class="px-5 py-3.5 border-t border-green-200 flex items-center justify-between gap-2 bg-green-50">
+        <button type="button" id="btn-fill-sample-paste" class="text-xs text-emerald-600 hover:text-emerald-700 font-medium">
+          <i class="fa-solid fa-flask mr-1"></i> Insert ATS Test Sample
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" data-close-modal="paste-modal" class="px-3.5 py-2 rounded-lg bg-green-100 hover:bg-green-200 text-xs font-semibold text-emerald-900">Cancel</button>
+          <button type="button" id="btn-run-paste-parse" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow-lg">
+            <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i> Parse &amp; Auto-Fill
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Auth Modal (Login / Sign Up + Google) -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-emerald-950/35 rc-modal-overlay flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white border border-green-300 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-green-200 flex items-center justify-between">
+        <div>
+          <h2 id="auth-modal-title" class="text-sm font-bold text-emerald-950">Sign in to ResumeCraft Pro</h2>
+          <p id="auth-modal-subtitle" class="text-[11px] text-emerald-700 mt-0.5">Save your progress, sync plans, and download clean A4 PDFs.</p>
+        </div>
+        <button type="button" data-close-modal="auth-modal" class="text-emerald-700 hover:text-emerald-950 text-lg px-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="auth-modal-body" class="p-5"></div>
+    </div>
+  </div>
+
+  <!-- 3. Subscription & Checkout Modal -->
+  <div id="pricing-modal" class="hidden fixed inset-0 z-50 bg-emerald-950/35 rc-modal-overlay flex items-center justify-center p-4">
+    <div class="w-full max-w-4xl bg-white border border-green-300 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 border-b border-green-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-extrabold text-emerald-950 flex items-center gap-2"><i class="fa-solid fa-crown text-amber-600"></i> Upgrade to Unlock Clean A4 PDF Downloads</h2>
+          <p class="text-xs text-emerald-700 mt-0.5">Remove watermarks, disable blur shields &amp; unlock instant high-resolution exports.</p>
+        </div>
+        <button type="button" data-close-modal="pricing-modal" class="text-emerald-700 hover:text-emerald-950 text-lg px-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="pricing-modal-body" class="p-5 overflow-y-auto rc-scroll"></div>
+    </div>
+  </div>
+
+  <!-- 4. Admin Control Dashboard Modal -->
+  <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-emerald-950/45 rc-modal-overlay flex items-center justify-center p-3 sm:p-5">
+    <div class="w-full max-w-6xl bg-green-50 border border-green-300 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="px-5 py-4 bg-white border-b border-green-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-emerald-950 flex items-center gap-2">
+            <i class="fa-solid fa-gauge-high text-purple-600"></i> Admin Control Dashboard
+          </h2>
+          <p class="text-[11px] text-emerald-700 mt-0.5">Manage users, subscriptions, revenue logs, and global anti-screenshot security toggles.</p>
+        </div>
+        <button type="button" data-close-modal="admin-modal" class="text-emerald-700 hover:text-emerald-950 text-lg px-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="admin-modal-body" class="p-4 sm:p-5 overflow-y-auto rc-scroll flex-1"></div>
+    </div>
+  </div>
+
+  <!-- 5. Clear All Confirmation Modal -->
+  <div id="clear-modal" class="hidden fixed inset-0 z-50 bg-emerald-950/35 rc-modal-overlay flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white border border-green-300 rounded-2xl shadow-2xl p-5">
+      <div class="w-11 h-11 rounded-xl bg-rose-100 border border-rose-300 flex items-center justify-center mb-3">
+        <i class="fa-solid fa-triangle-exclamation text-rose-600 text-lg"></i>
+      </div>
+      <h3 class="text-sm font-bold text-emerald-950 mb-1">Clear all resume data?</h3>
+      <p class="text-xs text-emerald-700 leading-relaxed mb-4">This resets all sections, photo, and personal details to blank. Export a JSON backup first if you want to keep a copy.</p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" data-close-modal="clear-modal" class="px-3.5 py-2 rounded-lg bg-green-100 hover:bg-green-200 text-xs font-semibold text-emerald-900">Cancel</button>
+        <button type="button" id="btn-confirm-clear" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white">Yes, Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Resume Spell Check Modal -->
+  <div id="spellcheck-modal" class="hidden fixed inset-0 z-50 bg-emerald-950/35 rc-modal-overlay flex items-center justify-center p-4">
+    <div class="w-full max-w-xl bg-white border border-green-300 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 border-b border-green-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-emerald-950 flex items-center gap-2"><i class="fa-solid fa-spell-check text-emerald-600"></i> Resume Spelling &amp; Proofread Checker</h2>
+          <p class="text-[11px] text-emerald-700 mt-0.5">Detects common resume typos, email domain typos, repeated words &amp; formatting slips.</p>
+        </div>
+        <button type="button" data-close-modal="spellcheck-modal" class="text-emerald-700 hover:text-emerald-950 text-lg px-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="spellcheck-modal-body" class="p-4 overflow-y-auto rc-scroll flex-1"></div>
+      <div id="spellcheck-modal-footer" class="px-5 py-3 border-t border-green-200 bg-green-50 flex items-center justify-between gap-2"></div>
+    </div>
+  </div>
+
+  <!-- 7. FlowCV-Style Arrange, Rename & Replace Sections Modal -->
+  <div id="arrange-modal" class="hidden fixed inset-0 z-50 bg-emerald-950/35 rc-modal-overlay flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-white border border-green-300 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-5 py-4 border-b border-green-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-emerald-950 flex items-center gap-2"><i class="fa-solid fa-bars-staggered text-emerald-600"></i> Arrange, Rename &amp; Replace Sections</h2>
+          <p class="text-[11px] text-emerald-700 mt-0.5">Drag &amp; drop (or use arrows) to reorder, rename headings inline, or swap/replace sections just like FlowCV.</p>
+        </div>
+        <button type="button" data-close-modal="arrange-modal" class="text-emerald-700 hover:text-emerald-950 text-lg px-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="arrange-modal-body" class="p-4 overflow-y-auto rc-scroll flex-1"></div>
+      <div class="px-5 py-3 border-t border-green-200 bg-green-50 flex items-center justify-between gap-2">
+        <button type="button" id="btn-reset-section-order" class="px-3 py-1.5 rounded-lg bg-white hover:bg-green-100 border border-green-300 text-xs font-semibold text-emerald-800 transition">
+          <i class="fa-solid fa-rotate-left mr-1"></i> Reset Default Order
+        </button>
+        <button type="button" data-close-modal="arrange-modal" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <!-- Ordered Application Modules -->
+  <script src="src/js/core/config.js?v=2.5"></script>
+  <script src="src/js/core/utils.js?v=2.5"></script>
+  <script src="src/js/data/departments.js?v=2.5"></script>
+  <script src="src/js/features/parser.js?v=2.5"></script>
+  <script src="src/js/features/templates.js?v=2.5"></script>
+  <script src="src/js/features/pdf-export.js?v=2.5"></script>
+  <script src="src/js/features/spellcheck.js?v=2.5"></script>
+  <script src="src/js/services/auth.js?v=2.5"></script>
+  <script src="src/js/services/security.js?v=2.5"></script>
+  <script src="src/js/services/admin.js?v=2.5"></script>
+  <script src="src/js/app.js?v=2.5"></script>
+</body>
+</html>
