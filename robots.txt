@@ -3,4 +3,4 @@ Allow: /
 Disallow: /backend/
 Disallow: /docs/
 
-Sitemap: https://mdamanat2003.github.io/ResumeCraft/sitemap.xml
+Sitemap: https://awsmresume.vercel.app/sitemap.xml

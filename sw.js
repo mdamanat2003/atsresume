@@ -3,7 +3,7 @@
  * Strategy: Network-First for HTML/JS/CSS (always fresh updates),
  * Cache fallback when temporarily offline.
  */
-const CACHE_NAME = 'resumecraft-pro-v3.6';
+const CACHE_NAME = 'resumecraft-pro-v3.7';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -46,8 +46,8 @@ self.addEventListener('fetch', function (event) {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Ignore cross-origin CDNs/APIs
-  if (url.origin !== self.location.origin) return;
+  // Ignore cross-origin CDNs/APIs & Vercel Analytics endpoints
+  if (url.origin !== self.location.origin || url.pathname.indexOf('/_vercel/') === 0) return;
 
   event.respondWith(
     fetch(req).then(function (res) {
