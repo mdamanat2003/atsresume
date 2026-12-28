@@ -3,15 +3,20 @@
  * Strategy: Network-First for HTML/JS/CSS (always fresh updates),
  * Cache fallback when temporarily offline.
  */
-const CACHE_NAME = 'resumecraft-pro-v2.8';
+const CACHE_NAME = 'resumecraft-pro-v3.6';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './builder.html',
+  './404.html',
+  './pages/privacy.html',
+  './pages/terms.html',
+  './pages/refund.html',
   './site.webmanifest',
-  './assets/favicon.svg',
-  './assets/icon-192.png',
-  './assets/icon-512.png'
+  './assets/icons/favicon.svg',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './assets/payments/upi-qr.jpg'
 ];
 
 self.addEventListener('install', function (event) {

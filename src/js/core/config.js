@@ -26,9 +26,14 @@
       appId: ''
     },
 
-    // Optional Razorpay / Cashfree checkout key (leave empty for simulated checkout)
+    // Optional Razorpay / Cashfree checkout key (leave empty for UPI QR mode)
     RAZORPAY_KEY_ID: '',
     PAYMENT_VERIFY_ENDPOINT: '/api/verify-payment',
+
+    // Privacy-first payment & support defaults (hides phone/UPI ID/email from public UI)
+    DEFAULT_UPI_QR_IMAGE: 'assets/payments/upi-qr.jpg',
+    QR_ONLY_MODE: true,
+    HIDE_SUPPORT_EMAIL: true,
 
     // Storage keys
     STORAGE_KEYS: {
@@ -39,6 +44,7 @@
       PAYMENTS: 'rc_pro_payments_v1',
       SETTINGS: 'rc_pro_settings_v1',
       TOKENS: 'rc_pro_tokens_v2',
+      SUPPORT_TICKETS: 'rc_pro_support_tickets_v1',
       STATS: 'rc_pro_stats_v1'
     },
 

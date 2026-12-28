@@ -140,10 +140,10 @@
       settings = {
         watermarkEnabled: true,
         blurShieldEnabled: true,
-        upiId: 'resumecraft@okaxis',
+        upiId: '',
         payeeName: 'ResumeCraft Pro',
-        adminWhatsapp: '919876543210',
-        upiQrImage: ''
+        adminWhatsapp: '',
+        upiQrImage: cfg.DEFAULT_UPI_QR_IMAGE || 'assets/payments/upi-qr.jpg'
       };
       u.safeStorageSet(cfg.STORAGE_KEYS.SETTINGS, settings);
     }
@@ -192,14 +192,22 @@
 
   function getSettings() {
     seedInitialData();
-    return Object.assign({
+    const raw = u.safeStorageGet(cfg.STORAGE_KEYS.SETTINGS, {}) || {};
+    const merged = Object.assign({
       watermarkEnabled: true,
       blurShieldEnabled: true,
-      upiId: 'resumecraft@okaxis',
+      upiId: '',
       payeeName: 'ResumeCraft Pro',
-      adminWhatsapp: '919876543210',
-      upiQrImage: ''
-    }, u.safeStorageGet(cfg.STORAGE_KEYS.SETTINGS, {}));
+      adminWhatsapp: '',
+      upiQrImage: cfg.DEFAULT_UPI_QR_IMAGE || 'assets/payments/upi-qr.jpg'
+    }, raw);
+    // Automatically hide legacy placeholder values & fall back to bundled QR image
+    if (merged.upiId === 'resumecraft@okaxis') merged.upiId = '';
+    if (merged.adminWhatsapp === '919876543210') merged.adminWhatsapp = '';
+    if (!merged.upiQrImage || merged.upiQrImage === 'assets/upi-qr.jpg') {
+      merged.upiQrImage = cfg.DEFAULT_UPI_QR_IMAGE || 'assets/payments/upi-qr.jpg';
+    }
+    return merged;
   }
 
   function updateSettings(patch) {
@@ -781,6 +789,66 @@
     });
   }
 
+  // ---------- In-App Help & Support Tickets (hides public email) ----------
+  function getSupportTickets() {
+    return u.safeStorageGet(cfg.STORAGE_KEYS.SUPPORT_TICKETS, []);
+  }
+
+  function saveSupportTickets(list) {
+    u.safeStorageSet(cfg.STORAGE_KEYS.SUPPORT_TICKETS, list);
+  }
+
+  function submitSupportTicket(payload) {
+    const p = payload || {};
+    const topic = String(p.topic || 'General Help').trim();
+    const message = String(p.message || '').trim();
+    const orderRef = String(p.orderRef || '').trim().toUpperCase();
+    const name = String(p.name || '').trim();
+    const email = String(p.email || '').trim().toLowerCase();
+
+    if (message.length < 8) {
+      return { ok: false, error: 'Please write at least a short message (8+ characters) so we can help.' };
+    }
+    if (email) {
+      const em = u.validateEmail(email);
+      if (!em.ok) return { ok: false, error: em.error };
+    }
+    const curUser = getCurrentUser();
+    const ticket = {
+      id: 'HLP-' + Math.floor(100000 + Math.random() * 899999),
+      name: name || (curUser ? curUser.name : 'Guest User'),
+      email: email || (curUser ? curUser.email : ''),
+      topic: topic,
+      orderRef: orderRef,
+      message: message,
+      status: 'open',
+      createdAt: new Date().toISOString()
+    };
+    const list = getSupportTickets();
+    list.unshift(ticket);
+    saveSupportTickets(list);
+    return { ok: true, ticket: ticket };
+  }
+
+  function adminResolveTicket(ticketId, status) {
+    const cur = getCurrentUser();
+    if (!isAdmin(cur)) return { ok: false, error: 'Admin access required.' };
+    const list = getSupportTickets();
+    const t = list.find(function (x) { return x.id === ticketId; });
+    if (!t) return { ok: false, error: 'Ticket not found.' };
+    t.status = status === 'open' ? 'open' : 'resolved';
+    saveSupportTickets(list);
+    return { ok: true, ticket: t };
+  }
+
+  function adminDeleteTicket(ticketId) {
+    const cur = getCurrentUser();
+    if (!isAdmin(cur)) return { ok: false, error: 'Admin access required.' };
+    const list = getSupportTickets().filter(function (x) { return x.id !== ticketId; });
+    saveSupportTickets(list);
+    return { ok: true };
+  }
+
   seedInitialData();
 
   global.RC.auth = {
@@ -817,6 +885,10 @@
     getUserPendingPayments: getUserPendingPayments,
     adminApprovePayment: adminApprovePayment,
     adminRejectPayment: adminRejectPayment,
+    getSupportTickets: getSupportTickets,
+    submitSupportTicket: submitSupportTicket,
+    adminResolveTicket: adminResolveTicket,
+    adminDeleteTicket: adminDeleteTicket,
     onChange: onChange
   };
 })(window);

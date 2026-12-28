@@ -146,19 +146,45 @@
       '</div>';
 
     const upiSettingsPanel =
-      '<div class="bg-white border border-green-200 rounded-xl p-4 mb-5">' +
-        '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-qrcode text-emerald-600"></i> UPI QR &amp; Notification Settings</h3>' +
+        '<div class="bg-white border border-green-200 rounded-xl p-4 mb-5">' +
+        '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-qrcode text-emerald-600"></i> Payment QR &amp; Privacy Settings</h3>' +
         '<form id="admin-upi-settings-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">' +
-          '<div><label class="rc-label">UPI ID</label><input id="adm-upi-id" class="rc-input py-1.5 text-xs" value="' + u.escapeHtml(settings.upiId || '') + '" placeholder="yourname@okaxis" /></div>' +
-          '<div><label class="rc-label">Payee Name</label><input id="adm-payee-name" class="rc-input py-1.5 text-xs" value="' + u.escapeHtml(settings.payeeName || '') + '" placeholder="ResumeCraft Pro" /></div>' +
-          '<div><label class="rc-label">Admin WhatsApp (with 91)</label><input id="adm-wa-num" class="rc-input py-1.5 text-xs font-mono" value="' + u.escapeHtml(settings.adminWhatsapp || '') + '" placeholder="919876543210" /></div>' +
+          '<div><label class="rc-label">UPI ID (Optional / Hidden)</label><input id="adm-upi-id" class="rc-input py-1.5 text-xs" value="' + u.escapeHtml(settings.upiId || '') + '" placeholder="Hidden in QR-Only Mode" /></div>' +
+          '<div><label class="rc-label">Display Name</label><input id="adm-payee-name" class="rc-input py-1.5 text-xs" value="' + u.escapeHtml(settings.payeeName || '') + '" placeholder="ResumeCraft Pro" /></div>' +
+          '<div><label class="rc-label">WhatsApp (Optional / Hidden)</label><input id="adm-wa-num" class="rc-input py-1.5 text-xs font-mono" value="' + u.escapeHtml(settings.adminWhatsapp || '') + '" placeholder="Leave blank to hide" /></div>' +
           '<div class="flex gap-2">' +
             '<label for="adm-qr-upload" class="px-2.5 py-1.5 rounded-lg bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs font-semibold cursor-pointer whitespace-nowrap">' + (settings.upiQrImage ? 'Change QR' : 'Upload QR') + '</label>' +
             '<input id="adm-qr-upload" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />' +
             '<button type="submit" class="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow">Save</button>' +
           '</div>' +
         '</form>' +
-        (settings.upiQrImage ? '<div class="mt-2.5 flex items-center gap-2 text-[11px] text-emerald-700"><i class="fa-solid fa-circle-check text-emerald-600"></i> Custom QR image uploaded. <button type="button" id="adm-qr-remove" class="text-rose-600 font-semibold hover:underline">Remove</button></div>' : '<div class="mt-2 text-[10px] text-emerald-700">Tip: Without a custom QR, checkout automatically generates a scannable UPI QR with exact plan amount from your UPI ID.</div>') +
+        '<div class="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-emerald-700"><i class="fa-solid fa-shield-halved text-emerald-600"></i> <span>QR-Only Privacy Mode ON: Using <code>' + u.escapeHtml(settings.upiQrImage && settings.upiQrImage.indexOf('data:') === 0 ? 'Uploaded Custom QR' : (settings.upiQrImage || 'assets/payments/upi-qr.jpg')) + '</code> — UPI ID &amp; WhatsApp stay hidden from users.</span>' + (settings.upiQrImage && settings.upiQrImage.indexOf('data:') === 0 ? ' <button type="button" id="adm-qr-remove" class="text-rose-600 font-semibold hover:underline">Reset to default QR</button>' : '') + '</div>' +
+      '</div>';
+
+    const tickets = auth.getSupportTickets ? auth.getSupportTickets() : [];
+    const openTickets = tickets.filter(function (t) { return t.status === 'open'; }).length;
+    const ticketRows = tickets.slice(0, 20).map(function (t) {
+      const isOpen = t.status === 'open';
+      return '<tr class="border-b border-green-200/70">' +
+        '<td class="py-2.5 px-3 font-mono text-[11px] text-emerald-800 whitespace-nowrap">' +
+          '<div class="font-bold">' + u.escapeHtml(t.id) + '</div>' +
+          (t.orderRef ? '<div class="text-[10px] text-emerald-700">Ref: ' + u.escapeHtml(t.orderRef) + '</div>' : '') +
+        '</td>' +
+        '<td class="py-2.5 px-3 text-xs"><div class="font-bold text-emerald-950">' + u.escapeHtml(t.name) + '</div>' + (t.email ? '<div class="text-[10px] text-emerald-700">' + u.escapeHtml(t.email) + '</div>' : '') + '</td>' +
+        '<td class="py-2.5 px-3 text-xs text-emerald-900"><div class="font-semibold">' + u.escapeHtml(t.topic) + '</div><div class="text-[11px] text-emerald-700 max-w-xs break-words">' + u.escapeHtml(t.message) + '</div></td>' +
+        '<td class="py-2.5 px-3"><span class="inline-flex px-2 py-0.5 rounded-full border text-[9px] font-bold uppercase ' + (isOpen ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-emerald-100 text-emerald-700 border-emerald-300') + '">' + (isOpen ? 'Open' : 'Resolved') + '</span></td>' +
+        '<td class="py-2.5 px-3 text-right whitespace-nowrap">' +
+          '<button type="button" data-ticket-toggle="' + u.escapeHtml(t.id) + '" data-next="' + (isOpen ? 'resolved' : 'open') + '" class="px-2 py-1 rounded-md bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-800 text-[10px] font-bold mr-1">' + (isOpen ? 'Resolve' : 'Reopen') + '</button>' +
+          '<button type="button" data-ticket-del="' + u.escapeHtml(t.id) + '" class="px-2 py-1 rounded-md bg-rose-100 hover:bg-rose-200 border border-rose-300 text-rose-700 text-[10px] font-bold">Delete</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+    const supportPanel =
+      '<div class="bg-white border border-green-200 rounded-xl p-4 mt-5">' +
+        '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-life-ring text-emerald-600"></i> Help &amp; Support Requests' + (openTickets > 0 ? ' <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-extrabold">' + openTickets + ' Open</span>' : '') + '</h3>' +
+        (tickets.length
+          ? '<div class="overflow-x-auto"><table class="w-full text-left border-collapse min-w-[620px]"><thead><tr class="border-b border-green-300 text-[10px] uppercase tracking-wider text-emerald-700"><th class="py-2 px-3">Ticket</th><th class="py-2 px-3">User</th><th class="py-2 px-3">Message</th><th class="py-2 px-3">Status</th><th class="py-2 px-3 text-right">Action</th></tr></thead><tbody>' + ticketRows + '</tbody></table></div>'
+          : '<div class="text-xs text-emerald-700 py-1">No support tickets yet. Requests submitted from the Help button will appear here.</div>') +
       '</div>';
 
     const paymentRows = payments.slice(0, 15).map(function (pay) {
@@ -345,7 +371,8 @@
             '<tbody>' + (paymentRows || '<tr><td colspan="7" class="py-6 text-center text-xs text-emerald-600/80">No transactions yet.</td></tr>') + '</tbody>' +
           '</table>' +
         '</div>' +
-      '</div>';
+      '</div>' +
+      supportPanel;
 
     bindEvents(body);
   }
@@ -458,11 +485,30 @@
     const qrRemove = document.getElementById('adm-qr-remove');
     if (qrRemove) {
       qrRemove.addEventListener('click', function () {
-        global.RC.auth.updateSettings({ upiQrImage: '' });
-        global.RC.utils.toast('Custom QR removed (using auto-generated UPI QR).', 'info');
+        global.RC.auth.updateSettings({ upiQrImage: global.RC.CONFIG.DEFAULT_UPI_QR_IMAGE || 'assets/payments/upi-qr.jpg' });
+        global.RC.utils.toast('Reset to default PhonePe QR image.', 'info');
         render();
       });
     }
+
+    body.querySelectorAll('[data-ticket-toggle]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const res = global.RC.auth.adminResolveTicket(btn.getAttribute('data-ticket-toggle'), btn.getAttribute('data-next'));
+        if (res.ok) {
+          global.RC.utils.toast('Ticket marked ' + res.ticket.status + '.', 'success', 2200);
+          render();
+        }
+      });
+    });
+    body.querySelectorAll('[data-ticket-del]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const res = global.RC.auth.adminDeleteTicket(btn.getAttribute('data-ticket-del'));
+        if (res.ok) {
+          global.RC.utils.toast('Ticket deleted.', 'warning', 2200);
+          render();
+        }
+      });
+    });
 
     const issueForm = document.getElementById('admin-issue-token-form');
     if (issueForm) {

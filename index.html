@@ -12,8 +12,8 @@
   <!-- Update canonical/OG URLs if you connect a custom domain -->
   <link rel="canonical" href="https://mdamanat2003.github.io/ResumeCraft/" />
   <link rel="manifest" href="site.webmanifest" />
-  <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" />
 
   <!-- Open Graph (WhatsApp, LinkedIn, Facebook previews) -->
   <meta property="og:type" content="website" />
@@ -22,7 +22,8 @@
   <meta property="og:url" content="https://mdamanat2003.github.io/ResumeCraft/" />
   <meta property="og:title" content="ResumeCraft Pro — Build a Job-Winning ATS Resume in Minutes" />
   <meta property="og:description" content="Import old PDF/DOCX resumes, pick from 8 Photo &amp; ATS templates, check spelling mistakes, and export clickable, text-selectable A4 PDFs starting at ₹19." />
-  <meta property="og:image" content="https://mdamanat2003.github.io/ResumeCraft/assets/og-banner.svg" />
+  <meta property="og:image" content="https://mdamanat2003.github.io/ResumeCraft/assets/images/og-banner.png" />
+  <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
 
@@ -30,7 +31,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="ResumeCraft Pro — Build a Job-Winning ATS Resume in Minutes" />
   <meta name="twitter:description" content="8 Photo &amp; ATS templates, smart PDF/DOCX auto-fill, built-in spell check, and selectable A4 PDF export with clickable links." />
-  <meta name="twitter:image" content="https://mdamanat2003.github.io/ResumeCraft/assets/og-banner.svg" />
+  <meta name="twitter:image" content="https://mdamanat2003.github.io/ResumeCraft/assets/images/og-banner.png" />
 
   <!-- Schema.org JSON-LD: WebSite + SoftwareApplication + FAQPage -->
   <script type="application/ld+json">
@@ -133,26 +134,26 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <!-- Template styles (for live mini A4 previews on homepage) + Landing CSS -->
-  <link rel="stylesheet" href="src/styles/styles.css?v=2.6" />
-  <link rel="stylesheet" href="src/styles/landing.css?v=2.6" />
+  <link rel="stylesheet" href="src/styles/styles.css?v=2.7" />
+  <link rel="stylesheet" href="src/styles/landing.css?v=2.7" />
 </head>
 <body class="rc-landing font-sans text-emerald-950">
 
   <!-- ==================== STICKY NAVBAR ==================== -->
-  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-green-200/90">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-green-200/90">
+    <div class="max-w-7xl mx-auto px-3.5 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
       <!-- Brand -->
-      <a href="index.html" class="flex items-center gap-2.5 shrink-0">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-lg shadow-emerald-500/25">
-          <i class="fa-solid fa-file-signature text-white text-sm"></i>
+      <a href="index.html" class="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
+          <i class="fa-solid fa-file-signature text-white text-xs sm:text-sm"></i>
         </div>
         <div class="flex items-center gap-1.5 leading-none">
-          <span class="font-extrabold text-base tracking-tight text-emerald-950">ResumeCraft</span>
-          <span class="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded bg-emerald-100 text-emerald-700 border border-emerald-300">PRO</span>
+          <span class="font-extrabold text-sm sm:text-base tracking-tight text-emerald-950">ResumeCraft</span>
+          <span class="rc-brand-pro px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded bg-emerald-100 text-emerald-700 border border-emerald-300">PRO</span>
         </div>
       </a>
 
-      <!-- Center Nav Links -->
+      <!-- Center Nav Links (Desktop) -->
       <nav class="hidden md:flex items-center gap-7 text-sm font-semibold text-emerald-800">
         <a href="#templates" class="hover:text-emerald-600 transition">Templates</a>
         <a href="#features" class="hover:text-emerald-600 transition">Features</a>
@@ -162,16 +163,33 @@
       </nav>
 
       <!-- Right CTAs -->
-      <div class="flex items-center gap-2.5">
-        <a href="builder.html?modal=auth" class="hidden sm:inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-bold text-emerald-800 hover:bg-green-100 border border-green-200 transition">
+      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <a href="builder.html?modal=auth" class="hidden sm:inline-flex items-center px-3.5 py-2 rounded-lg text-xs font-bold text-emerald-800 hover:bg-green-100 border border-green-200 transition whitespace-nowrap">
           Sign In
         </a>
-        <a href="builder.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-600/25 transition">
-          <span>Build My Resume</span>
+        <a href="builder.html" class="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-600/25 transition whitespace-nowrap">
+          <span class="hidden sm:inline">Build My Resume</span>
+          <span class="sm:hidden">Build Free</span>
           <i class="fa-solid fa-arrow-right text-[11px]"></i>
         </a>
+        <button id="lp-menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="lp-mobile-menu" class="md:hidden w-9 h-9 rounded-lg bg-green-50 hover:bg-green-100 border border-green-200 text-emerald-900 flex items-center justify-center transition">
+          <i id="lp-menu-icon" class="fa-solid fa-bars text-sm"></i>
+        </button>
       </div>
     </div>
+
+    <!-- Collapsible Mobile Navigation Drawer -->
+    <nav id="lp-mobile-menu" class="hidden md:hidden border-t border-green-200 bg-white px-4 py-3 space-y-1 shadow-lg">
+      <a href="#templates" class="lp-mobile-link block px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-900 hover:bg-green-50">Templates (8)</a>
+      <a href="#features" class="lp-mobile-link block px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-900 hover:bg-green-50">Features</a>
+      <a href="#how-it-works" class="lp-mobile-link block px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-900 hover:bg-green-50">How It Works</a>
+      <a href="#pricing" class="lp-mobile-link block px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-900 hover:bg-green-50">Pricing</a>
+      <a href="#faq" class="lp-mobile-link block px-3 py-2.5 rounded-lg text-sm font-semibold text-emerald-900 hover:bg-green-50">FAQ</a>
+      <div class="pt-2 mt-2 border-t border-green-200 flex gap-2">
+        <a href="builder.html?modal=auth" class="flex-1 text-center py-2.5 rounded-xl bg-green-50 hover:bg-green-100 border border-green-200 text-xs font-bold text-emerald-900">Sign In</a>
+        <a href="builder.html" class="flex-1 text-center py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white shadow">Start Free</a>
+      </div>
+    </nav>
   </header>
 
   <!-- ==================== HERO SECTION ==================== -->
@@ -184,7 +202,7 @@
           ATS-Ready • Native Selectable Vector PDFs
         </div>
 
-        <h1 class="text-4xl sm:text-5xl lg:text-[54px] font-black tracking-tight text-emerald-950 leading-[1.08] mb-5">
+        <h1 class="text-3xl sm:text-5xl lg:text-[54px] font-black tracking-tight text-emerald-950 leading-[1.09] mb-5">
           Build a <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-green-500">Job-Winning Resume</span> in Minutes
         </h1>
 
@@ -468,12 +486,15 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center justify-center gap-6 text-xs font-medium text-emerald-200">
+      <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-emerald-200">
         <a href="builder.html" class="hover:text-white transition">Resume Builder</a>
         <a href="#templates" class="hover:text-white transition">Templates</a>
-        <a href="#features" class="hover:text-white transition">Features</a>
         <a href="#pricing" class="hover:text-white transition">Pricing</a>
         <a href="#faq" class="hover:text-white transition">FAQ</a>
+        <a href="pages/privacy.html" class="hover:text-white transition">Privacy</a>
+        <a href="pages/terms.html" class="hover:text-white transition">Terms</a>
+        <a href="pages/refund.html" class="hover:text-white transition">Refunds</a>
+        <a href="builder.html?modal=help" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold transition"><i class="fa-solid fa-life-ring text-emerald-300"></i> Help</a>
       </div>
 
       <div class="text-[11px] text-emerald-300/70">
@@ -482,134 +503,12 @@
     </div>
   </footer>
 
-  <!-- Reuse core modules to render live sample mini A4 resumes on the homepage! -->
-  <script src="src/js/core/config.js?v=2.6"></script>
-  <script src="src/js/core/utils.js?v=2.6"></script>
-  <script src="src/js/data/departments.js?v=2.6"></script>
-  <script src="src/js/features/templates.js?v=2.6"></script>
-  <script>
-    (function () {
-      'use strict';
-      const u = window.RC.utils;
-      const cfg = window.RC.CONFIG;
-      const depts = window.RC.departments;
-      const tpls = window.RC.templates;
-
-      const sampleData = depts.getById('it').sample;
-      let activeFilter = 'all';
-
-      // Year
-      const yr = document.getElementById('lp-year');
-      if (yr) yr.textContent = new Date().getFullYear();
-
-      // Hero live A4 mockup
-      const heroScaler = document.getElementById('hero-resume-scaler');
-      if (heroScaler) {
-        heroScaler.innerHTML = tpls.render('modern-split', sampleData, {
-          accent: '#16a34a',
-          font: 'inter',
-          density: 'compact'
-        });
-      }
-
-      // Department chips
-      const deptBox = document.getElementById('lp-dept-chips');
-      if (deptBox) {
-        deptBox.innerHTML = depts.LIST.map(function (d) {
-          return '<a href="builder.html?dept=' + encodeURIComponent(d.id) + '" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-emerald-600 border border-green-200 hover:border-emerald-600 text-emerald-900 hover:text-white text-xs font-bold shadow-sm transition group">' +
-            '<i class="fa-solid ' + u.escapeHtml(d.icon) + ' text-emerald-600 group-hover:text-white"></i>' +
-            '<span>' + u.escapeHtml(d.shortName) + '</span>' +
-          '</a>';
-        }).join('');
-      }
-
-      // Pricing cards (synced directly with RC.CONFIG.PLANS!)
-      const pricingBox = document.getElementById('lp-pricing-grid');
-      if (pricingBox) {
-        pricingBox.innerHTML = cfg.PLANS.map(function (plan) {
-          return '<div class="rounded-2xl border p-6 flex flex-col bg-white ' +
-            (plan.popular ? 'border-emerald-600 ring-2 ring-emerald-500/25 shadow-xl' : 'border-green-200 shadow-sm') + '">' +
-            '<span class="self-start text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full mb-3 ' +
-              (plan.popular ? 'bg-emerald-600 text-white' : 'bg-green-100 text-emerald-800') + '">' + u.escapeHtml(plan.badge) + '</span>' +
-            '<h3 class="text-base font-extrabold text-emerald-950">' + u.escapeHtml(plan.name) + '</h3>' +
-            '<div class="flex items-baseline gap-1 mt-2 mb-1">' +
-              '<span class="text-3xl font-black text-emerald-950">' + u.formatCurrency(plan.price, plan.currency) + '</span>' +
-              '<span class="text-xs font-medium text-emerald-700">' + u.escapeHtml(plan.period) + '</span>' +
-            '</div>' +
-            '<p class="text-[11px] text-emerald-700 mb-4 min-h-[32px]">' + u.escapeHtml(plan.tagline) + '</p>' +
-            '<ul class="space-y-2 mb-6 flex-1">' +
-              plan.features.map(function (f) {
-                return '<li class="text-xs text-emerald-900 flex items-start gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5 text-[10px]"></i><span>' + u.escapeHtml(f) + '</span></li>';
-              }).join('') +
-            '</ul>' +
-            '<a href="builder.html?modal=pricing" class="text-center w-full py-2.5 rounded-xl text-xs font-extrabold transition ' +
-              (plan.popular ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg' : 'bg-green-100 hover:bg-emerald-600 text-emerald-900 hover:text-white border border-green-300 hover:border-emerald-600') + '">Get Started</a>' +
-          '</div>';
-        }).join('');
-      }
-
-      // Template Showcase Gallery (all 8 real live sample resumes!)
-      function renderGallery() {
-        const grid = document.getElementById('lp-templates-grid');
-        if (!grid) return;
-        const list = tpls.LIST.filter(function (t) {
-          return activeFilter === 'all' || t.category === activeFilter;
-        });
-        grid.innerHTML = list.map(function (t) {
-          return '<div class="group bg-white border border-green-200 hover:border-emerald-500 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition flex flex-col">' +
-            '<div class="p-3 bg-green-100/75 border-b border-green-200 relative">' +
-              '<div class="rc-lp-thumb-stage">' +
-                '<div class="rc-lp-thumb-scaler">' +
-                  tpls.render(t.id, sampleData, { accent: '#16a34a', font: 'inter', density: 'compact' }) +
-                '</div>' +
-              '</div>' +
-              '<a href="builder.html?tpl=' + encodeURIComponent(t.id) + '" class="absolute inset-0 flex items-center justify-center bg-emerald-950/0 group-hover:bg-emerald-950/35 transition">' +
-                '<span class="opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold shadow-xl">Use This Template <i class="fa-solid fa-arrow-right ml-1"></i></span>' +
-              '</a>' +
-            '</div>' +
-            '<div class="p-3.5 flex-1 flex flex-col">' +
-              '<div class="flex items-center justify-between gap-2 mb-1">' +
-                '<h3 class="text-sm font-extrabold text-emerald-950 truncate">' + u.escapeHtml(t.name) + '</h3>' +
-                '<span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0">' + (t.hasPhoto ? 'Photo' : 'ATS') + '</span>' +
-              '</div>' +
-              '<p class="text-[11px] text-emerald-700 leading-snug mb-3 flex-1">' + u.escapeHtml(t.description) + '</p>' +
-              '<a href="builder.html?tpl=' + encodeURIComponent(t.id) + '" class="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:text-emerald-800 transition">Edit Template <i class="fa-solid fa-arrow-right text-[10px]"></i></a>' +
-            '</div>' +
-          '</div>';
-        }).join('');
-        scaleAll();
-      }
-
-      function scaleAll() {
-        const heroMock = document.querySelector('.rc-hero-mockup');
-        if (heroMock && heroScaler && heroMock.clientWidth > 0) {
-          heroScaler.style.transform = 'scale(' + (heroMock.clientWidth / 794).toFixed(4) + ')';
-        }
-        document.querySelectorAll('.rc-lp-thumb-stage').forEach(function (st) {
-          const sc = st.querySelector('.rc-lp-thumb-scaler');
-          if (sc && st.clientWidth > 0) {
-            sc.style.transform = 'scale(' + (st.clientWidth / 794).toFixed(4) + ')';
-          }
-        });
-      }
-
-      document.querySelectorAll('[data-lp-filter]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          activeFilter = btn.getAttribute('data-lp-filter');
-          document.querySelectorAll('[data-lp-filter]').forEach(function (b) {
-            const on = b.getAttribute('data-lp-filter') === activeFilter;
-            b.className = 'lp-filter-btn px-4 py-2 rounded-xl text-xs font-bold border transition ' +
-              (on ? 'bg-emerald-600 text-white border-emerald-600 shadow' : 'bg-green-50 text-emerald-800 border-green-200 hover:border-emerald-400');
-          });
-          renderGallery();
-        });
-      });
-
-      renderGallery();
-      window.addEventListener('resize', u.debounce(scaleAll, 80));
-      setTimeout(scaleAll, 120);
-    })();
-  </script>
-  <script src="src/js/services/pwa.js?v=2.8" defer></script>
+  <!-- Reuse core modules + Landing Page Controller -->
+  <script src="src/js/core/config.js?v=3.6"></script>
+  <script src="src/js/core/utils.js?v=3.6"></script>
+  <script src="src/js/data/departments.js?v=3.6"></script>
+  <script src="src/js/features/templates.js?v=3.6"></script>
+  <script src="src/js/pages/landing.js?v=3.6"></script>
+  <script src="src/js/services/pwa.js?v=3.6" defer></script>
 </body>
 </html>

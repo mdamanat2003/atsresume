@@ -21,6 +21,48 @@ html, body {
   background-color: var(--rc-bg);
   color: #064e3b;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* Mobile Dynamic Viewport & Smooth Touch Scrolling */
+.rc-app-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+.rc-touch-scroll {
+  -webkit-overflow-scrolling: touch;
+}
+.rc-modal-card {
+  max-height: 92vh;
+  max-height: 92dvh;
+}
+
+@media (max-width: 374px) {
+  .rc-brand-pro {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  /* Prevent iOS Safari auto-zoom when focusing inputs */
+  .rc-input, .rc-textarea, .rc-select {
+    font-size: 16px;
+  }
+  #preview-blur-shield {
+    padding: 1.25rem;
+  }
+  #toast-container {
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+}
+
+/* Hide scrollbar clutter on horizontal editor tab strip on mobile */
+.rc-tabs-strip {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.rc-tabs-strip::-webkit-scrollbar {
+  display: none;
 }
 
 /* Custom Light Green Scrollbars */

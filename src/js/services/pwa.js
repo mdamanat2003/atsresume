@@ -76,7 +76,7 @@
       : 'Tap <strong>Share</strong> <span style="font-size:12px;">⎋</span> → <strong>Add to Home Screen</strong>';
 
     el.innerHTML =
-      '<img src="assets/icon-192.png?v=2.8" alt="ResumeCraft" width="44" height="44" style="width:44px;height:44px;border-radius:12px;flex-shrink:0;border:1px solid #bbf7d0;display:block;object-fit:cover;" />' +
+      '<img src="assets/icons/icon-192.png?v=3.6" alt="ResumeCraft" width="44" height="44" style="width:44px;height:44px;border-radius:12px;flex-shrink:0;border:1px solid #bbf7d0;display:block;object-fit:cover;" />' +
       '<div style="flex:1;min-width:0;">' +
         '<div style="font-size:13px;font-weight:800;color:#052e16;line-height:1.2;">Install ResumeCraft App</div>' +
         '<div style="font-size:11px;color:#166534;margin-top:2px;line-height:1.3;">' + subText + '</div>' +

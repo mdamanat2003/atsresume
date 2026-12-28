@@ -137,9 +137,10 @@
   function computeFitZoom() {
     const bg = document.getElementById('preview-canvas-bg');
     if (!bg) return 0.72;
-    const availW = bg.clientWidth - 48;
-    if (availW <= 100) return 0.5;
-    return Math.min(1.05, Math.max(0.32, availW / 794));
+    const pad = bg.clientWidth < 520 ? 20 : 48;
+    const availW = bg.clientWidth - pad;
+    if (availW <= 100) return 0.42;
+    return Math.min(1.05, Math.max(0.28, availW / 794));
   }
 
   function applyZoom() {
@@ -1493,7 +1494,7 @@
           '</div>' +
           '<div class="mb-3">' +
             '<label class="rc-label">Frame Shape</label>' +
-            '<div class="flex gap-2">' + shapes + '</div>' +
+            '<div class="flex flex-wrap gap-2">' + shapes + '</div>' +
           '</div>' +
           '<label class="inline-flex items-center gap-2 cursor-pointer select-none">' +
             '<input id="toggle-photo-visible" type="checkbox" class="sr-only peer"' + (p.photoVisible !== false ? ' checked' : '') + ' />' +
@@ -1522,7 +1523,7 @@
         // Spacing Density
         '<div class="bg-white border border-green-200 rounded-xl p-4">' +
           '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3"><i class="fa-solid fa-arrows-up-down text-emerald-600 mr-1.5"></i>Spacing Density</h3>' +
-          '<div class="flex gap-2">' + densityBtns + '</div>' +
+          '<div class="flex flex-wrap gap-2">' + densityBtns + '</div>' +
         '</div>' +
       '</div>';
 
@@ -1780,9 +1781,10 @@
     }
     const zip = new global.JSZip();
     const files = [
-      'index.html', 'builder.html', 'README.md', '.env.example', '.gitignore',
+      'index.html', 'builder.html', '404.html', 'README.md', '.env.example', '.gitignore',
       'netlify.toml', 'vercel.json', 'robots.txt', 'sitemap.xml', 'site.webmanifest', 'sw.js',
-      'assets/favicon.svg', 'assets/og-banner.svg',
+      'pages/privacy.html', 'pages/terms.html', 'pages/refund.html',
+      'assets/icons/favicon.svg', 'assets/images/og-banner.svg',
       'docs/ARCHITECTURE.md',
       'src/styles/styles.css', 'src/styles/landing.css',
       'src/js/core/config.js', 'src/js/core/utils.js',
@@ -1790,7 +1792,8 @@
       'src/js/features/parser.js', 'src/js/features/templates.js',
       'src/js/features/pdf-export.js', 'src/js/features/spellcheck.js',
       'src/js/services/auth.js', 'src/js/services/security.js',
-      'src/js/services/admin.js', 'src/js/services/pwa.js', 'src/js/app.js',
+      'src/js/services/admin.js', 'src/js/services/pwa.js',
+      'src/js/pages/landing.js', 'src/js/app.js',
       'backend/firestore.rules',
       'backend/api/create-order.js', 'backend/api/verify-payment.js',
       'backend/api/razorpay-webhook.js'
@@ -2164,7 +2167,7 @@
     if (state.submittedPayment) {
       const txn = state.submittedPayment;
       const settings = auth.getSettings();
-      const waPhone = String(settings.adminWhatsapp || '').replace(/\D/g, '');
+      const waPhone = cfg.QR_ONLY_MODE ? '' : String(settings.adminWhatsapp || '').replace(/\D/g, '');
       const waMsg =
         'Hi Admin, I paid for ResumeCraft Pro!\n' +
         '• Plan: ' + txn.planName + ' (₹' + txn.amount + ')\n' +
@@ -2191,10 +2194,18 @@
           '<div class="flex flex-col sm:flex-row gap-2 justify-center">' +
             (waUrl
               ? '<a href="' + u.escapeHtml(waUrl) + '" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow inline-flex items-center justify-center gap-2"><i class="fa-brands fa-whatsapp text-sm"></i>Notify Admin on WhatsApp</a>'
-              : '') +
+              : '<button type="button" id="btn-submitted-help" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow inline-flex items-center justify-center gap-2"><i class="fa-solid fa-life-ring text-sm"></i>Need Help?</button>') +
             '<button type="button" id="btn-close-submitted" class="px-5 py-2.5 rounded-xl bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs font-bold">Done</button>' +
           '</div>' +
         '</div>';
+
+      const subHelpBtn = document.getElementById('btn-submitted-help');
+      if (subHelpBtn) {
+        subHelpBtn.addEventListener('click', function () {
+          document.getElementById('pricing-modal').classList.add('hidden');
+          openHelpModal(txn.orderId);
+        });
+      }
 
       const doneBtn = document.getElementById('btn-close-submitted');
       if (doneBtn) {
@@ -2214,15 +2225,16 @@
         state.checkoutOrderId = 'RC-' + Math.floor(100000 + Math.random() * 899999);
       }
       const settings = auth.getSettings();
-      const upiId = (settings.upiId || 'resumecraft@okaxis').trim();
+      const upiId = (settings.upiId || '').trim();
+      const qrOnly = Boolean(cfg.QR_ONLY_MODE) || !upiId;
       const payeeName = (settings.payeeName || 'ResumeCraft Pro').trim();
-      const upiDeepLink = 'upi://pay?pa=' + encodeURIComponent(upiId) +
-        '&pn=' + encodeURIComponent(payeeName) +
-        '&am=' + encodeURIComponent(String(plan.price)) +
-        '&cu=INR&tn=' + encodeURIComponent(state.checkoutOrderId);
-      const qrSrc = settings.upiQrImage
-        ? settings.upiQrImage
-        : ('https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=' + encodeURIComponent(upiDeepLink));
+      const upiDeepLink = (!qrOnly && upiId)
+        ? ('upi://pay?pa=' + encodeURIComponent(upiId) +
+          '&pn=' + encodeURIComponent(payeeName) +
+          '&am=' + encodeURIComponent(String(plan.price)) +
+          '&cu=INR&tn=' + encodeURIComponent(state.checkoutOrderId))
+        : '';
+      const qrSrc = settings.upiQrImage || cfg.DEFAULT_UPI_QR_IMAGE || 'assets/payments/upi-qr.jpg';
 
       body.innerHTML =
         '<button type="button" id="btn-back-plans" class="text-xs text-emerald-700 hover:text-emerald-950 mb-4 inline-flex items-center gap-1.5"><i class="fa-solid fa-arrow-left"></i> Back to Plans</button>' +
@@ -2233,15 +2245,18 @@
             '<div class="text-base font-extrabold text-emerald-950">' + u.escapeHtml(plan.name) + '</div>' +
             '<div class="text-2xl font-black text-emerald-700 mb-3">' + u.formatCurrency(plan.price, plan.currency) + '</div>' +
             '<div class="bg-white p-2.5 rounded-xl border border-green-300 shadow-sm mb-3">' +
-              '<img src="' + qrSrc + '" alt="UPI QR Code" width="180" height="180" class="w-44 h-44 object-contain block" />' +
+              '<img src="' + u.escapeHtml(qrSrc) + '" alt="Scan QR Code to Pay" width="200" height="200" class="w-44 h-44 sm:w-48 sm:h-48 max-w-full object-contain block" />' +
             '</div>' +
-            '<div class="w-full flex items-center justify-between gap-2 bg-white border border-green-200 rounded-lg px-2.5 py-1.5 text-[11px] mb-2">' +
-              '<code class="font-mono font-bold text-emerald-950 truncate">' + u.escapeHtml(upiId) + '</code>' +
-              '<button type="button" id="btn-copy-upi" class="text-emerald-600 hover:text-emerald-800 font-bold shrink-0">Copy</button>' +
-            '</div>' +
-            '<a href="' + u.escapeHtml(upiDeepLink) + '" class="w-full py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition">' +
-              '<i class="fa-solid fa-mobile-screen-button"></i> Open in UPI App (Mobile)' +
-            '</a>' +
+            (qrOnly
+              ? '<p class="text-[11px] font-medium text-emerald-800 mb-2">Scan with <strong>PhonePe, GPay, Paytm</strong> or any UPI app and pay exactly <strong>' + u.formatCurrency(plan.price, plan.currency) + '</strong>.</p>' +
+                '<button type="button" id="btn-checkout-help" class="w-full py-2 rounded-lg bg-white hover:bg-green-100 border border-green-300 text-emerald-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"><i class="fa-solid fa-life-ring text-emerald-600"></i> Need Help with Payment?</button>'
+              : '<div class="w-full flex items-center justify-between gap-2 bg-white border border-green-200 rounded-lg px-2.5 py-1.5 text-[11px] mb-2">' +
+                  '<code class="font-mono font-bold text-emerald-950 truncate">' + u.escapeHtml(upiId) + '</code>' +
+                  '<button type="button" id="btn-copy-upi" class="text-emerald-600 hover:text-emerald-800 font-bold shrink-0">Copy</button>' +
+                '</div>' +
+                '<a href="' + u.escapeHtml(upiDeepLink) + '" class="w-full py-2 rounded-lg bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition">' +
+                  '<i class="fa-solid fa-mobile-screen-button"></i> Open in UPI App (Mobile)' +
+                '</a>') +
           '</div>' +
           // Right: Submit UTR / Payment ID
           '<div class="md:col-span-3 bg-green-50 border border-green-200 rounded-xl p-4 flex flex-col">' +
@@ -2274,12 +2289,22 @@
         state.checkoutOrderId = '';
         renderPricingModal();
       });
-      document.getElementById('btn-copy-upi').addEventListener('click', function () {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(upiId).catch(function () {});
-        }
-        u.toast('Copied UPI ID: ' + upiId, 'info', 2000);
-      });
+      const copyUpiBtn = document.getElementById('btn-copy-upi');
+      if (copyUpiBtn) {
+        copyUpiBtn.addEventListener('click', function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(upiId).catch(function () {});
+          }
+          u.toast('Copied UPI ID: ' + upiId, 'info', 2000);
+        });
+      }
+      const checkoutHelpBtn = document.getElementById('btn-checkout-help');
+      if (checkoutHelpBtn) {
+        checkoutHelpBtn.addEventListener('click', function () {
+          document.getElementById('pricing-modal').classList.add('hidden');
+          openHelpModal(state.checkoutOrderId);
+        });
+      }
       document.getElementById('upi-utr-form').addEventListener('submit', function (e) {
         e.preventDefault();
         if (!auth.getCurrentUser()) {
@@ -2579,7 +2604,7 @@
         '<span class="text-emerald-600/80 px-1 shrink-0" title="Drag to reorder"><i class="fa-solid fa-grip-vertical"></i></span>' +
         '<span class="text-[10px] font-mono font-bold text-emerald-700 w-5 text-center shrink-0">' + (idx + 1) + '</span>' +
         '<input type="text" data-rename-sec="' + u.escapeHtml(key) + '" value="' + u.escapeHtml(title) + '" class="rc-input font-bold flex-1 min-w-[140px] py-1.5 text-xs" title="Rename / Replace section heading" />' +
-        '<select data-swap-sec="' + u.escapeHtml(key) + '" class="rc-select w-40 py-1.5 text-[11px] shrink-0" title="Replace position with another section">' +
+        '<select data-swap-sec="' + u.escapeHtml(key) + '" class="rc-select w-full sm:w-40 py-1.5 text-[11px] sm:shrink-0" title="Replace position with another section">' +
           '<option value="">Replace / Swap…</option>' + swapOpts +
         '</select>' +
         '<div class="flex items-center gap-1 shrink-0">' +
@@ -2720,6 +2745,8 @@
         mEditor.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-green-100/80 flex items-center justify-center gap-1.5';
         state.zoomMode = 'fit';
         applyZoom();
+        requestAnimationFrame(applyZoom);
+        setTimeout(applyZoom, 60);
       });
     }
 
@@ -2801,6 +2828,8 @@
       }
     });
     document.getElementById('util-export-zip').addEventListener('click', exportSourceZip);
+    const utilHelp = document.getElementById('util-open-help');
+    if (utilHelp) utilHelp.addEventListener('click', function () { openHelpModal(''); });
     document.getElementById('util-clear-all').addEventListener('click', function () {
       document.getElementById('clear-modal').classList.remove('hidden');
     });
@@ -2859,6 +2888,91 @@
     });
   }
 
+  // ---------- Help & Support Modal (Privacy-Safe, No Exposed Email) ----------
+  function openHelpModal(prefillOrderRef) {
+    const modal = document.getElementById('help-modal');
+    if (!modal) return;
+    renderHelpModal(prefillOrderRef || '');
+    modal.classList.remove('hidden');
+  }
+
+  function renderHelpModal(prefillOrderRef, submittedTicket) {
+    const body = document.getElementById('help-modal-body');
+    if (!body) return;
+    if (submittedTicket) {
+      body.innerHTML =
+        '<div class="text-center py-4">' +
+          '<div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 border border-emerald-300 flex items-center justify-center mb-3">' +
+            '<i class="fa-solid fa-circle-check text-2xl text-emerald-600"></i>' +
+          '</div>' +
+          '<h3 class="text-base font-extrabold text-emerald-950 mb-1">Help Request Sent!</h3>' +
+          '<p class="text-xs text-emerald-700 mb-3">Your request has been logged for our team. Keep this Ticket ID for reference:</p>' +
+          '<div class="inline-block px-4 py-2 rounded-xl bg-green-50 border border-green-300 font-mono font-extrabold text-emerald-950 text-sm mb-5">' + u.escapeHtml(submittedTicket.id) + '</div>' +
+          '<div class="flex justify-center gap-2">' +
+            '<button type="button" data-close-modal="help-modal" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow">Done</button>' +
+          '</div>' +
+        '</div>';
+      const done = body.querySelector('[data-close-modal="help-modal"]');
+      if (done) done.addEventListener('click', function () {
+        document.getElementById('help-modal').classList.add('hidden');
+      });
+      return;
+    }
+
+    const user = auth.getCurrentUser();
+    body.innerHTML =
+      '<div id="help-error" class="hidden mb-3 px-3 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-xs font-medium"></div>' +
+      '<form id="help-support-form" novalidate class="space-y-3">' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+          '<div><label class="rc-label">Your Name</label><input id="help-name" class="rc-input" value="' + u.escapeHtml(user ? user.name : '') + '" placeholder="e.g. Aarav Sharma" /></div>' +
+          '<div><label class="rc-label">Reply Email (Optional)</label><input id="help-email" type="email" class="rc-input" value="' + u.escapeHtml(user ? user.email : '') + '" placeholder="you@gmail.com" /></div>' +
+        '</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+          '<div>' +
+            '<label class="rc-label">Issue Type</label>' +
+            '<select id="help-topic" class="rc-select">' +
+              '<option value="Payment / UTR Verification">Payment / UTR Verification</option>' +
+              '<option value="PDF Download Issue">PDF Download Issue</option>' +
+              '<option value="Login / Access Token Issue">Login / Access Token Issue</option>' +
+              '<option value="Refund Request">Refund Request</option>' +
+              '<option value="General Help">General Help</option>' +
+            '</select>' +
+          '</div>' +
+          '<div><label class="rc-label">Order / Ref ID (Optional)</label><input id="help-order-ref" class="rc-input font-mono uppercase" value="' + u.escapeHtml(prefillOrderRef || '') + '" placeholder="e.g. RC-123456" /></div>' +
+        '</div>' +
+        '<div>' +
+          '<label class="rc-label">How can we help? <span class="text-rose-600">*</span></label>' +
+          '<textarea id="help-message" rows="4" class="rc-textarea" placeholder="Describe your issue or paste your UTR/Order details here..." required></textarea>' +
+        '</div>' +
+        '<button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-lg transition">' +
+          '<i class="fa-solid fa-paper-plane mr-1.5"></i> Submit Help Request' +
+        '</button>' +
+      '</form>' +
+      '<div class="mt-3.5 pt-3 border-t border-green-200 text-[11px] text-emerald-700 flex items-center gap-2">' +
+        '<i class="fa-solid fa-shield-halved text-emerald-600 shrink-0"></i>' +
+        '<span>Your contact details stay private — requests go straight to the Admin Support Queue.</span>' +
+      '</div>';
+
+    document.getElementById('help-support-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const errBox = document.getElementById('help-error');
+      const res = auth.submitSupportTicket({
+        name: document.getElementById('help-name').value,
+        email: document.getElementById('help-email').value,
+        topic: document.getElementById('help-topic').value,
+        orderRef: document.getElementById('help-order-ref').value,
+        message: document.getElementById('help-message').value
+      });
+      if (!res.ok) {
+        errBox.textContent = res.error;
+        errBox.classList.remove('hidden');
+        return;
+      }
+      u.toast('Help request submitted (' + res.ticket.id + ')!', 'success', 4000);
+      renderHelpModal('', res.ticket);
+    });
+  }
+
   function applyQueryParams() {
     try {
       const qs = new URLSearchParams(global.location ? global.location.search : '');
@@ -2882,6 +2996,7 @@
       const modal = qs.get('modal');
       if (modal === 'auth') setTimeout(function () { openAuthModal('signin'); }, 120);
       else if (modal === 'pricing') setTimeout(function () { openPricingModal(); }, 120);
+      else if (modal === 'help') setTimeout(function () { openHelpModal(''); }, 120);
     } catch (err) {}
   }
 
@@ -2902,6 +3017,7 @@
     init: init,
     openPricing: openPricingModal,
     openAuth: openAuthModal,
+    openHelp: openHelpModal,
     handleBlockedExport: handleBlockedExport,
     downloadPdf: downloadPdf,
     _state: state
