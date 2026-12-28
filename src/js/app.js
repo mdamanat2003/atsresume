@@ -31,7 +31,8 @@
     zoomMode: 'fit', // fit | manual
     zoomValue: 0.72,
     missingHighlight: null, // { fields: Set, sections: Set, report: obj }
-    authModalMode: 'signin', // signin | signup
+    authModalMode: 'signin', // signin | signup | google
+    authModalHint: '',
     authModalHint: '',
     pendingTokenCode: '',
     checkoutPlanId: null,
@@ -1846,7 +1847,7 @@
       subEl.textContent = 'Manage your session and subscription status.';
       body.innerHTML =
         pendingNotice +
-        '<div class="bg-green-50 border border-green-200 rounded-xl p-4 mb-4 flex items-center gap-3">' +
+        '<div class="bg-green-50 border border-green-200 rounded-xl p-4 mb-3.5 flex items-center gap-3">' +
           '<div class="w-11 h-11 rounded-full bg-emerald-600 flex items-center justify-center font-extrabold text-sm text-white shrink-0">' + u.escapeHtml(u.getInitials(user.name)) + '</div>' +
           '<div class="min-w-0 flex-1">' +
             '<div class="font-bold text-sm text-emerald-950 truncate">' + u.escapeHtml(user.name) + '</div>' +
@@ -1854,17 +1855,17 @@
             '<div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold">' + u.escapeHtml(st.text) + '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="grid grid-cols-2 gap-2.5 mb-3.5">' +
-          '<div class="bg-green-50 border border-green-200 rounded-lg p-3"><div class="text-[10px] text-emerald-700">Downloads</div><div class="text-lg font-extrabold text-emerald-950">' + Number(user.downloads || 0) + '</div></div>' +
-          '<div class="bg-green-50 border border-green-200 rounded-lg p-3"><div class="text-[10px] text-emerald-700">PDF Credits</div><div class="text-lg font-extrabold text-emerald-950">' + (user.role === 'admin' || auth.isSubscriptionActive(user) ? '∞' : Number(user.credits || 0)) + '</div></div>' +
-        '</div>' +
-        '<div class="bg-green-50 border border-green-200 rounded-xl p-3 mb-4">' +
-          '<label class="rc-label mb-1.5"><span class="flex items-center gap-1.5"><i class="fa-solid fa-ticket text-emerald-600"></i>Apply Access Token</span><span class="text-[10px] font-normal text-emerald-700">1 Resume Only</span></label>' +
+        '<div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3 mb-3.5">' +
+          '<label class="rc-label mb-1.5"><span class="flex items-center gap-1.5 font-bold text-emerald-900"><i class="fa-solid fa-ticket text-emerald-600"></i>Apply Coupon / Access Token</span><span class="text-[10px] font-semibold text-emerald-700">1 Resume Only</span></label>' +
           '<div class="flex gap-2">' +
             '<input id="acc-token-input" class="rc-input font-mono uppercase text-xs py-1.5 flex-1" placeholder="e.g. WELCOME-1PDF" />' +
             '<button type="button" id="btn-acc-apply-token" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0">Apply</button>' +
           '</div>' +
           '<div id="acc-token-msg" class="hidden text-[11px] mt-1.5 font-medium"></div>' +
+        '</div>' +
+        '<div class="grid grid-cols-2 gap-2.5 mb-4">' +
+          '<div class="bg-green-50 border border-green-200 rounded-lg p-3"><div class="text-[10px] text-emerald-700">Downloads</div><div class="text-lg font-extrabold text-emerald-950">' + Number(user.downloads || 0) + '</div></div>' +
+          '<div class="bg-green-50 border border-green-200 rounded-lg p-3"><div class="text-[10px] text-emerald-700">PDF Credits</div><div class="text-lg font-extrabold text-emerald-950">' + (user.role === 'admin' || auth.isSubscriptionActive(user) ? '∞' : Number(user.credits || 0)) + '</div></div>' +
         '</div>' +
         '<div class="flex flex-col gap-2">' +
           (!auth.isSubscriptionActive(user) && user.role !== 'admin'
@@ -1911,58 +1912,139 @@
       return;
     }
 
+    if (state.authModalMode === 'google') {
+      titleEl.textContent = 'Continue with Google';
+      subEl.textContent = 'Enter your valid Google / Gmail address to continue.';
+      body.innerHTML =
+        '<button type="button" id="btn-google-back" class="text-xs text-emerald-700 hover:text-emerald-950 mb-3 inline-flex items-center gap-1.5"><i class="fa-solid fa-arrow-left"></i> Back to Sign In</button>' +
+        '<div id="google-auth-error" class="hidden mb-3 px-3 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-xs font-medium"></div>' +
+        '<form id="google-auth-form" novalidate class="space-y-3">' +
+          '<div>' +
+            '<label class="rc-label">Google Email Address <span class="text-rose-600">*</span></label>' +
+            '<input id="google-email" type="email" autocomplete="email" class="rc-input" placeholder="yourname@gmail.com" />' +
+            '<div id="google-email-hint" class="text-[10px] text-emerald-700 mt-1">Must be a valid email format (e.g. name@gmail.com).</div>' +
+          '</div>' +
+          '<div>' +
+            '<label class="rc-label">Display Name <span class="text-[10px] font-normal text-emerald-600/80">Optional</span></label>' +
+            '<input id="google-name" type="text" autocomplete="name" class="rc-input" placeholder="e.g. Amanat Ullah" />' +
+          '</div>' +
+          '<button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg flex items-center justify-center gap-2 transition">' +
+            '<i class="fa-brands fa-google"></i> Continue with this Account' +
+          '</button>' +
+        '</form>' +
+        '<div class="mt-3 pt-2.5 border-t border-green-200 text-[10px] text-emerald-700 leading-relaxed">' +
+          '<i class="fa-solid fa-circle-info text-emerald-600 mr-1"></i>' +
+          'Local mode uses email verification format only. Add your Firebase Web credentials in <code>src/js/core/config.js</code> for live Google OAuth popup.' +
+        '</div>';
+
+      const gEmail = document.getElementById('google-email');
+      const gHint = document.getElementById('google-email-hint');
+      const gErr = document.getElementById('google-auth-error');
+
+      gEmail.addEventListener('input', function () {
+        const val = gEmail.value.trim();
+        if (!val) {
+          gEmail.classList.remove('border-rose-400', 'border-emerald-500');
+          gHint.className = 'text-[10px] text-emerald-700 mt-1';
+          gHint.textContent = 'Must be a valid email format (e.g. name@gmail.com).';
+          return;
+        }
+        const chk = u.validateEmail(val);
+        if (chk.ok) {
+          gEmail.classList.remove('border-rose-400');
+          gEmail.classList.add('border-emerald-500');
+          gHint.className = 'text-[10px] text-emerald-700 font-semibold mt-1';
+          gHint.textContent = 'Valid email format ✓';
+        } else {
+          gEmail.classList.remove('border-emerald-500');
+          gEmail.classList.add('border-rose-400');
+          gHint.className = 'text-[10px] text-rose-600 font-medium mt-1';
+          gHint.textContent = chk.error;
+        }
+      });
+
+      document.getElementById('btn-google-back').addEventListener('click', function () {
+        state.authModalMode = 'signin';
+        renderAuthModal();
+      });
+
+      document.getElementById('google-auth-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const emailVal = gEmail.value;
+        const nameVal = document.getElementById('google-name').value;
+        const res = auth.continueWithGoogle(emailVal, nameVal);
+        if (!res.ok) {
+          gErr.textContent = res.error;
+          if (res.suggestion) {
+            const fixBtn = document.createElement('button');
+            fixBtn.type = 'button';
+            fixBtn.className = 'ml-2 underline font-bold';
+            fixBtn.textContent = 'Use ' + res.suggestion;
+            fixBtn.addEventListener('click', function () {
+              gEmail.value = res.suggestion;
+              gErr.classList.add('hidden');
+              gEmail.dispatchEvent(new Event('input'));
+            });
+            gErr.appendChild(fixBtn);
+          }
+          gErr.classList.remove('hidden');
+          gEmail.focus();
+          return;
+        }
+        if (state.pendingTokenCode) {
+          const tRes = auth.redeemToken(state.pendingTokenCode);
+          state.pendingTokenCode = '';
+          if (tRes.ok) u.toast('Token ' + tRes.token.code + ' activated! Unlocked ' + tRes.benefit + '.', 'success', 4800);
+          else u.toast('Token error: ' + tRes.error, 'warning', 4200);
+        }
+        document.getElementById('auth-modal').classList.add('hidden');
+        state.authModalMode = 'signin';
+        u.toast('Signed in with Google as ' + res.user.email, 'success');
+      });
+
+      setTimeout(function () { if (gEmail) gEmail.focus(); }, 60);
+      return;
+    }
+
     const isSignup = state.authModalMode === 'signup';
     titleEl.textContent = isSignup ? 'Create Your Account' : 'Sign in to ResumeCraft Pro';
     subEl.textContent = state.authModalHint || 'Sync your resumes and unlock watermark-free A4 PDF downloads.';
 
     body.innerHTML =
-      '<button type="button" id="btn-google-auth" class="w-full py-2.5 rounded-lg bg-white hover:bg-green-50 text-slate-900 border border-green-300 text-xs font-bold flex items-center justify-center gap-2 shadow transition mb-3">' +
-        '<i class="fa-brands fa-google text-rose-500"></i> Continue with Google' +
-      '</button>' +
-      '<div class="relative flex items-center my-3">' +
-        '<div class="flex-1 border-t border-green-200"></div>' +
-        '<span class="px-3 text-[10px] uppercase tracking-wider text-emerald-600/80">or with email</span>' +
-        '<div class="flex-1 border-t border-green-200"></div>' +
-      '</div>' +
-      '<div id="auth-error" class="hidden mb-3 px-3 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-xs"></div>' +
-      '<form id="auth-form" class="space-y-3">' +
-        (isSignup ? '<div><label class="rc-label">Full Name</label><input id="auth-name" class="rc-input" placeholder="e.g. Aarav Sharma" required /></div>' : '') +
-        '<div><label class="rc-label">Email Address</label><input id="auth-email" type="email" class="rc-input" placeholder="you@email.com" required /></div>' +
-        '<div><label class="rc-label">Password</label><input id="auth-pass" type="password" class="rc-input" placeholder="••••••••" required /></div>' +
+      '<div id="auth-error" class="hidden mb-3 px-3 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-xs font-medium"></div>' +
+      '<form id="auth-form" novalidate class="space-y-3">' +
+        (isSignup ? '<div><label class="rc-label">Full Name</label><input id="auth-name" class="rc-input" placeholder="e.g. Aarav Sharma" /></div>' : '') +
+        '<div><label class="rc-label">Email Address</label><input id="auth-email" type="email" autocomplete="email" class="rc-input" placeholder="you@gmail.com" /><div id="auth-email-hint" class="hidden text-[10px] mt-1 font-medium"></div></div>' +
+        '<div><label class="rc-label">Password</label><input id="auth-pass" type="password" autocomplete="current-password" class="rc-input" placeholder="••••••••" /></div>' +
+        '<div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3">' +
+          '<label class="rc-label mb-1.5"><span class="flex items-center gap-1.5 font-bold text-emerald-900"><i class="fa-solid fa-ticket text-emerald-600"></i>Have a Coupon / Access Token?</span><span class="text-[10px] font-semibold text-emerald-700">1 Resume Free</span></label>' +
+          '<div class="flex gap-2">' +
+            '<input id="auth-token-input" class="rc-input font-mono uppercase text-xs py-1.5 flex-1" value="' + u.escapeHtml(state.pendingTokenCode || '') + '" placeholder="e.g. WELCOME-1PDF" />' +
+            '<button type="button" id="btn-auth-apply-token" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0">Apply</button>' +
+          '</div>' +
+          '<div id="auth-token-msg" class="' + (state.pendingTokenCode ? 'text-[11px] mt-1.5 font-medium text-emerald-700' : 'hidden text-[11px] mt-1.5 font-medium') + '">' +
+            (state.pendingTokenCode ? ('Token ' + u.escapeHtml(state.pendingTokenCode) + ' ready — click Sign In below to activate!') : '') +
+          '</div>' +
+        '</div>' +
         '<button type="submit" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg transition">' + (isSignup ? 'Create Account' : 'Sign In') + '</button>' +
       '</form>' +
+      '<div class="relative flex items-center my-3">' +
+        '<div class="flex-1 border-t border-green-200"></div>' +
+        '<span class="px-3 text-[10px] uppercase tracking-wider text-emerald-600/80">or</span>' +
+        '<div class="flex-1 border-t border-green-200"></div>' +
+      '</div>' +
+      '<button type="button" id="btn-google-auth" class="w-full py-2.5 rounded-lg bg-white hover:bg-green-50 text-slate-900 border border-green-300 text-xs font-bold flex items-center justify-center gap-2 shadow transition">' +
+        '<i class="fa-brands fa-google text-rose-500"></i> Continue with Google' +
+      '</button>' +
       '<div class="text-center mt-3.5 text-xs text-emerald-700">' +
         (isSignup
           ? 'Already have an account? <button type="button" id="btn-switch-auth" class="text-emerald-600 font-semibold hover:underline">Sign In</button>'
           : 'New to ResumeCraft Pro? <button type="button" id="btn-switch-auth" class="text-emerald-600 font-semibold hover:underline">Create Account</button>') +
-      '</div>' +
-      '<div class="mt-3.5 pt-3 border-t border-green-200">' +
-        '<label class="rc-label mb-1.5"><span class="flex items-center gap-1.5"><i class="fa-solid fa-ticket text-emerald-600"></i>Have an Access Token?</span><span class="text-[10px] font-normal text-emerald-700">1 Resume Free</span></label>' +
-        '<div class="flex gap-2">' +
-          '<input id="auth-token-input" class="rc-input font-mono uppercase text-xs py-1.5 flex-1" value="' + u.escapeHtml(state.pendingTokenCode || '') + '" placeholder="e.g. WELCOME-1PDF" />' +
-          '<button type="button" id="btn-auth-apply-token" class="px-3 py-1.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-800 text-xs font-bold shrink-0">Apply</button>' +
-        '</div>' +
-        '<div id="auth-token-msg" class="' + (state.pendingTokenCode ? 'text-[11px] mt-1.5 font-medium text-emerald-700' : 'hidden text-[11px] mt-1.5 font-medium') + '">' +
-          (state.pendingTokenCode ? ('Token ' + u.escapeHtml(state.pendingTokenCode) + ' ready — sign in above to activate it!') : '') +
-        '</div>' +
-      '</div>' +
-      '<div class="mt-3 pt-3 border-t border-green-200 text-[10px] text-emerald-700 flex items-center justify-between gap-2">' +
-        '<span><i class="fa-solid fa-key text-amber-600 mr-1"></i>Demo Admin: <code>admin@resumecraft.pro</code> / <code>Admin@123</code></span>' +
-        '<button type="button" id="btn-autofill-admin" class="text-amber-700 hover:underline font-semibold shrink-0">Fill</button>' +
       '</div>';
 
     document.getElementById('btn-switch-auth').addEventListener('click', function () {
       state.authModalMode = isSignup ? 'signin' : 'signup';
       renderAuthModal();
-    });
-
-    document.getElementById('btn-autofill-admin').addEventListener('click', function () {
-      if (state.authModalMode === 'signup') {
-        state.authModalMode = 'signin';
-        renderAuthModal();
-      }
-      document.getElementById('auth-email').value = 'admin@resumecraft.pro';
-      document.getElementById('auth-pass').value = 'Admin@123';
     });
 
     const applyGuestTok = document.getElementById('btn-auth-apply-token');
@@ -1981,9 +2063,9 @@
         }
         state.pendingTokenCode = check.token.code;
         msg.className = 'text-[11px] mt-1.5 font-medium text-emerald-700';
-        msg.textContent = 'Valid token (' + auth.getTokenBenefitText(check.token) + ')! Now sign in or create an account above to activate it.';
+        msg.textContent = 'Valid token (' + auth.getTokenBenefitText(check.token) + ')! Now sign in or create an account below to activate it.';
         msg.classList.remove('hidden');
-        u.toast('Token verified! Sign in above to activate.', 'success', 3000);
+        u.toast('Token verified! Sign in below to activate.', 'success', 3000);
       });
     }
 
@@ -2000,13 +2082,34 @@
       }
     }
 
+    const authEmailEl = document.getElementById('auth-email');
+    const authEmailHint = document.getElementById('auth-email-hint');
+    if (authEmailEl && authEmailHint) {
+      authEmailEl.addEventListener('input', function () {
+        const val = authEmailEl.value.trim();
+        if (!val) {
+          authEmailHint.classList.add('hidden');
+          authEmailEl.classList.remove('border-rose-400', 'border-emerald-500');
+          return;
+        }
+        const chk = u.validateEmail(val);
+        if (chk.ok) {
+          authEmailEl.classList.remove('border-rose-400');
+          authEmailEl.classList.add('border-emerald-500');
+          authEmailHint.className = 'text-[10px] mt-1 font-semibold text-emerald-700';
+          authEmailHint.textContent = 'Valid email format ✓';
+        } else {
+          authEmailEl.classList.remove('border-emerald-500');
+          authEmailEl.classList.add('border-rose-400');
+          authEmailHint.className = 'text-[10px] mt-1 font-medium text-rose-600';
+          authEmailHint.textContent = chk.error;
+        }
+      });
+    }
+
     document.getElementById('btn-google-auth').addEventListener('click', function () {
-      const res = auth.continueWithGoogle('demo.google@resumecraft.pro', 'Google Demo User');
-      if (res.ok) {
-        tryRedeemPendingToken();
-        document.getElementById('auth-modal').classList.add('hidden');
-        u.toast('Signed in with Google as ' + res.user.email, 'success');
-      }
+      state.authModalMode = 'google';
+      renderAuthModal();
     });
 
     document.getElementById('auth-form').addEventListener('submit', function (e) {
@@ -2023,6 +2126,18 @@
       }
       if (!res.ok) {
         errBox.textContent = res.error;
+        if (res.suggestion) {
+          const fixBtn = document.createElement('button');
+          fixBtn.type = 'button';
+          fixBtn.className = 'ml-2 underline font-bold';
+          fixBtn.textContent = 'Use ' + res.suggestion;
+          fixBtn.addEventListener('click', function () {
+            document.getElementById('auth-email').value = res.suggestion;
+            errBox.classList.add('hidden');
+            document.getElementById('auth-email').dispatchEvent(new Event('input'));
+          });
+          errBox.appendChild(fixBtn);
+        }
         errBox.classList.remove('hidden');
         return;
       }
@@ -2211,10 +2326,54 @@
     }).join('');
 
     body.innerHTML =
+      '<div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3 mb-4 flex flex-col sm:flex-row sm:items-center gap-2.5">' +
+        '<div class="flex items-center gap-2 text-xs font-bold text-emerald-900 shrink-0">' +
+          '<i class="fa-solid fa-ticket text-emerald-600"></i>' +
+          '<span>Have a Coupon / Token?</span>' +
+          '<span class="text-[10px] font-semibold text-emerald-700 bg-white border border-emerald-200 px-1.5 py-0.5 rounded-full">1 Resume Free</span>' +
+        '</div>' +
+        '<div class="flex gap-2 flex-1">' +
+          '<input id="pricing-token-input" class="rc-input font-mono uppercase text-xs py-1.5 flex-1" value="' + u.escapeHtml(state.pendingTokenCode || '') + '" placeholder="e.g. WELCOME-1PDF" />' +
+          '<button type="button" id="btn-pricing-apply-token" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0">Apply</button>' +
+        '</div>' +
+        '<div id="pricing-token-msg" class="hidden text-[11px] font-medium"></div>' +
+      '</div>' +
       '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">' + cards + '</div>' +
       '<div class="mt-4 text-center text-[11px] text-emerald-600/80">' +
-        'Supports UPI (GPay, PhonePe, Paytm) &amp; Debit/Credit Cards • Watermark &amp; Blur Shield lift immediately after activation.' +
+        'Supports UPI QR (GPay, PhonePe, Paytm) • Admin verifies Payment ID &amp; unlocks your plan!' +
       '</div>';
+
+    const priceTokBtn = document.getElementById('btn-pricing-apply-token');
+    if (priceTokBtn) {
+      priceTokBtn.addEventListener('click', function () {
+        const inp = document.getElementById('pricing-token-input');
+        const msg = document.getElementById('pricing-token-msg');
+        const code = (inp ? inp.value : '').trim().toUpperCase();
+        if (!auth.getCurrentUser()) {
+          const check = auth.validateTokenForRedeem(code, null);
+          if (!check.ok) {
+            msg.className = 'text-[11px] font-medium text-rose-600';
+            msg.textContent = check.error;
+            msg.classList.remove('hidden');
+            return;
+          }
+          state.pendingTokenCode = check.token.code;
+          document.getElementById('pricing-modal').classList.add('hidden');
+          openAuthModal('signin', 'Token ' + check.token.code + ' verified! Sign in to unlock 1 free resume PDF.');
+          return;
+        }
+        const res = auth.redeemToken(code);
+        if (!res.ok) {
+          msg.className = 'text-[11px] font-medium text-rose-600';
+          msg.textContent = res.error;
+          msg.classList.remove('hidden');
+          return;
+        }
+        document.getElementById('pricing-modal').classList.add('hidden');
+        updateAuthUI();
+        u.toast('Token applied! Unlocked ' + res.benefit + '.', 'success', 4200);
+      });
+    }
 
     body.querySelectorAll('[data-choose-plan]').forEach(function (btn) {
       btn.addEventListener('click', function () {

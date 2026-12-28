@@ -273,14 +273,21 @@
   }
 
   function loginWithEmail(email, password) {
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    if (!cleanEmail || !password) {
-      return { ok: false, error: 'Please enter both email and password.' };
+    const emailCheck = u.validateEmail(email);
+    if (!emailCheck.ok) {
+      return { ok: false, error: emailCheck.error, suggestion: emailCheck.suggestion || '' };
     }
+    if (!password) {
+      return { ok: false, error: 'Please enter your password.' };
+    }
+    const cleanEmail = emailCheck.email;
     const users = getUsers();
     const user = users.find(function (usr) { return usr.email.toLowerCase() === cleanEmail; });
     if (!user) {
       return { ok: false, error: 'No account found with that email. Try signing up.' };
+    }
+    if (user.provider === 'google' && !user.passwordHash) {
+      return { ok: false, error: 'This account uses Google Sign-In. Please click "Continue with Google".' };
     }
     if (user.passwordHash !== u.demoHash(password)) {
       return { ok: false, error: 'Incorrect password. Please try again.' };
@@ -291,16 +298,17 @@
 
   function signupWithEmail(name, email, password) {
     const cleanName = String(name || '').trim();
-    const cleanEmail = String(email || '').trim().toLowerCase();
     if (!cleanName || cleanName.length < 2) {
       return { ok: false, error: 'Please enter your full name.' };
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      return { ok: false, error: 'Please enter a valid email address.' };
+    const emailCheck = u.validateEmail(email);
+    if (!emailCheck.ok) {
+      return { ok: false, error: emailCheck.error, suggestion: emailCheck.suggestion || '' };
     }
     if (!password || String(password).length < 6) {
       return { ok: false, error: 'Password must be at least 6 characters.' };
     }
+    const cleanEmail = emailCheck.email;
     const users = getUsers();
     if (users.some(function (usr) { return usr.email.toLowerCase() === cleanEmail; })) {
       return { ok: false, error: 'An account with this email already exists. Please sign in.' };
@@ -326,8 +334,15 @@
   }
 
   function continueWithGoogle(customEmail, customName) {
-    const email = (customEmail || 'user.google@gmail.com').trim().toLowerCase();
-    const name = (customName || 'Google User').trim();
+    const emailCheck = u.validateEmail(customEmail);
+    if (!emailCheck.ok) {
+      return { ok: false, error: emailCheck.error, suggestion: emailCheck.suggestion || '' };
+    }
+    const email = emailCheck.email;
+    const name = String(customName || '').trim() || u.nameFromEmail(email);
+    if (name.length < 2) {
+      return { ok: false, error: 'Please enter a valid name (at least 2 characters).' };
+    }
     const users = getUsers();
     let user = users.find(function (usr) { return usr.email.toLowerCase() === email; });
     if (!user) {

@@ -229,6 +229,68 @@
     return 'dh_' + (h >>> 0).toString(16);
   }
 
+  const EMAIL_DOMAIN_SUGGESTIONS = {
+    'gmial.com': 'gmail.com',
+    'gmai.com': 'gmail.com',
+    'gmal.com': 'gmail.com',
+    'gnail.com': 'gmail.com',
+    'gmaill.com': 'gmail.com',
+    'gmail.co': 'gmail.com',
+    'gmail.con': 'gmail.com',
+    'yaho.com': 'yahoo.com',
+    'yahooo.com': 'yahoo.com',
+    'yhoo.com': 'yahoo.com',
+    'outlok.com': 'outlook.com',
+    'outllok.com': 'outlook.com',
+    'hotmial.com': 'hotmail.com',
+    'hotmal.com': 'hotmail.com',
+    'iclud.com': 'icloud.com'
+  };
+
+  function validateEmail(rawEmail) {
+    const email = String(rawEmail || '').trim().toLowerCase();
+    if (!email) {
+      return { ok: false, email: '', error: 'Please enter an email address.' };
+    }
+    if (email.length > 254 || /\s/.test(email)) {
+      return { ok: false, email: email, error: 'Email address cannot contain spaces.' };
+    }
+    const parts = email.split('@');
+    if (parts.length !== 2 || !parts[0] || !parts[1]) {
+      return { ok: false, email: email, error: 'Enter a valid email format (e.g. name@gmail.com).' };
+    }
+    const local = parts[0];
+    const domain = parts[1];
+    if (local.startsWith('.') || local.endsWith('.') || local.indexOf('..') !== -1) {
+      return { ok: false, email: email, error: 'Invalid characters or dots in email address.' };
+    }
+    if (domain.startsWith('.') || domain.endsWith('.') || domain.indexOf('..') !== -1 || domain.indexOf('.') === -1) {
+      return { ok: false, email: email, error: 'Enter a valid email domain (e.g. name@gmail.com).' };
+    }
+    const strictRe = /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/i;
+    if (!strictRe.test(email)) {
+      return { ok: false, email: email, error: 'Please enter a valid email address (e.g. name@gmail.com).' };
+    }
+    if (Object.prototype.hasOwnProperty.call(EMAIL_DOMAIN_SUGGESTIONS, domain)) {
+      return {
+        ok: false,
+        email: email,
+        suggestion: local + '@' + EMAIL_DOMAIN_SUGGESTIONS[domain],
+        error: 'Did you mean "' + local + '@' + EMAIL_DOMAIN_SUGGESTIONS[domain] + '"?'
+      };
+    }
+    return { ok: true, email: email };
+  }
+
+  function nameFromEmail(email) {
+    const local = String(email || '').split('@')[0] || 'User';
+    return local
+      .replace(/[._+\-]+/g, ' ')
+      .replace(/\d+/g, '')
+      .trim()
+      .replace(/\b\w/g, function (c) { return c.toUpperCase(); }) || 'Google User';
+  }
+
   function hexToRgba(hex, alpha) {
     const h = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.slice(1) : '16a34a';
     const r = parseInt(h.slice(0, 2), 16);
@@ -255,6 +317,8 @@
     safeStorageSet: safeStorageSet,
     toast: toast,
     demoHash: demoHash,
-    hexToRgba: hexToRgba
+    hexToRgba: hexToRgba,
+    validateEmail: validateEmail,
+    nameFromEmail: nameFromEmail
   };
 })(window);
