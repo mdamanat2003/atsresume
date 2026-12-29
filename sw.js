@@ -3,11 +3,12 @@
  * Strategy: Network-First for HTML/JS/CSS (always fresh updates),
  * Cache fallback when temporarily offline.
  */
-const CACHE_NAME = 'resumecraft-pro-v3.7';
+const CACHE_NAME = 'resumecraft-pro-v3.9';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './builder.html',
+  './admin.html',
   './404.html',
   './pages/privacy.html',
   './pages/terms.html',

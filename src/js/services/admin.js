@@ -8,16 +8,27 @@
   global.RC = global.RC || {};
 
   let searchQuery = '';
-  let planFilter = 'all'; // all | subscribed | free
+  let planFilter = 'all'; // all | subscribed | free | logged_in
+  let pageInitialized = false;
+
+  function getContainer() {
+    return document.getElementById('admin-page-root') || document.getElementById('admin-modal-body');
+  }
+
+  function isPageMode() {
+    return Boolean(document.getElementById('admin-page-root'));
+  }
 
   function openModal() {
     if (!global.RC.auth.isAdmin()) {
       global.RC.utils.toast('Admin access required to view this dashboard.', 'error');
       return;
     }
+    if (!isPageMode()) {
+      global.location.href = 'admin.html';
+      return;
+    }
     render();
-    const modal = document.getElementById('admin-modal');
-    if (modal) modal.classList.remove('hidden');
   }
 
   function closeModal() {
@@ -25,21 +36,119 @@
     if (modal) modal.classList.add('hidden');
   }
 
+  function renderAdminLoginGate(body) {
+    const auth = global.RC.auth;
+    const u = global.RC.utils;
+    const curUser = auth.getCurrentUser();
+    const isNonAdmin = Boolean(curUser && !auth.isAdmin(curUser));
+
+    const logoutBtn = document.getElementById('admin-btn-logout');
+    if (logoutBtn) logoutBtn.classList.toggle('hidden', !curUser);
+
+    body.innerHTML =
+      '<div class="max-w-md mx-auto my-8 sm:my-14 bg-white border border-green-200 rounded-2xl shadow-xl overflow-hidden">' +
+        '<div class="px-6 py-5 border-b border-green-200 bg-green-50/70 text-center">' +
+          '<div class="w-12 h-12 rounded-2xl bg-purple-100 border border-purple-300 flex items-center justify-center mx-auto mb-3">' +
+            '<i class="fa-solid fa-gauge-high text-purple-600 text-xl"></i>' +
+          '</div>' +
+          '<h1 class="text-lg font-extrabold text-emerald-950">Admin Control Dashboard</h1>' +
+          '<p class="text-xs text-emerald-700 mt-1">' +
+            (isNonAdmin
+              ? ('Signed in as <strong>' + u.escapeHtml(curUser.email) + '</strong> (' + u.escapeHtml(curUser.role.toUpperCase()) + '). Admin role required.')
+              : 'Sign in with your Admin account to manage users, payments, tokens &amp; support.') +
+          '</p>' +
+        '</div>' +
+        '<div class="p-6">' +
+          (isNonAdmin
+            ? '<div class="space-y-2.5">' +
+                '<button type="button" id="adm-gate-switch" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">Sign Out &amp; Sign In as Admin</button>' +
+                '<a href="builder.html" class="block text-center w-full py-2.5 rounded-xl bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs font-bold transition">Back to Resume Builder</a>' +
+              '</div>'
+            : '<div id="adm-login-err" class="hidden mb-3 px-3 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-xs font-medium"></div>' +
+              '<form id="adm-login-form" novalidate class="space-y-3">' +
+                '<div><label class="rc-label" for="adm-login-email">Admin Email</label><input id="adm-login-email" type="email" autocomplete="email" class="rc-input" placeholder="admin@resumecraft.pro" required /></div>' +
+                '<div>' +
+                  '<label class="rc-label" for="adm-login-pass">Password</label>' +
+                  '<div class="relative">' +
+                    '<input id="adm-login-pass" type="password" autocomplete="current-password" class="rc-input pr-10" placeholder="••••••••" required />' +
+                    '<button type="button" id="adm-toggle-pass" aria-label="Show password" title="Show password" class="absolute inset-y-0 right-0 w-9 flex items-center justify-center text-emerald-600 hover:text-emerald-900"><i id="adm-icon-pass" class="fa-solid fa-eye text-xs"></i></button>' +
+                  '</div>' +
+                '</div>' +
+                '<button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-lg transition">Sign In to Admin Dashboard</button>' +
+              '</form>' +
+              '<div class="mt-4 text-center"><a href="builder.html" class="text-xs font-semibold text-emerald-700 hover:underline">← Back to Resume Builder</a></div>') +
+        '</div>' +
+      '</div>';
+
+    const switchBtn = document.getElementById('adm-gate-switch');
+    if (switchBtn) {
+      switchBtn.addEventListener('click', function () {
+        auth.logout();
+        render();
+      });
+    }
+
+    const eyeBtn = document.getElementById('adm-toggle-pass');
+    const passInp = document.getElementById('adm-login-pass');
+    const eyeIcon = document.getElementById('adm-icon-pass');
+    if (eyeBtn && passInp) {
+      eyeBtn.addEventListener('click', function () {
+        const show = passInp.type === 'password';
+        passInp.type = show ? 'text' : 'password';
+        if (eyeIcon) eyeIcon.className = show ? 'fa-solid fa-eye-slash text-xs' : 'fa-solid fa-eye text-xs';
+        eyeBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        passInp.focus();
+      });
+    }
+
+    const form = document.getElementById('adm-login-form');
+    if (form) {
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const err = document.getElementById('adm-login-err');
+        const email = document.getElementById('adm-login-email').value;
+        const pass = document.getElementById('adm-login-pass').value;
+        const res = auth.loginWithEmail(email, pass);
+        if (!res.ok) {
+          err.textContent = res.error;
+          err.classList.remove('hidden');
+          return;
+        }
+        if (!auth.isAdmin(res.user)) {
+          err.textContent = 'This account does not have Admin access.';
+          err.classList.remove('hidden');
+          return;
+        }
+        u.toast('Welcome back, ' + res.user.name + '!', 'success', 2600);
+        render();
+      });
+    }
+  }
+
   function render() {
-    const body = document.getElementById('admin-modal-body');
+    const body = getContainer();
     if (!body) return;
     if (!global.RC.auth.isAdmin()) {
-      body.innerHTML = '<div class="p-8 text-center text-rose-600">Access denied.</div>';
+      renderAdminLoginGate(body);
       return;
     }
 
+    const logoutBtn = document.getElementById('admin-btn-logout');
+    if (logoutBtn) logoutBtn.classList.remove('hidden');
+
     const auth = global.RC.auth;
     const u = global.RC.utils;
-    const users = auth.getUsers();
+    const curUser = auth.getCurrentUser();
+    const users = auth.getUsers().slice().sort(function (a, b) {
+      const ta = new Date(a.lastLoginAt || a.createdAt || 0).getTime();
+      const tb = new Date(b.lastLoginAt || b.createdAt || 0).getTime();
+      return tb - ta;
+    });
     const payments = auth.getPayments();
     const settings = auth.getSettings();
 
     const totalUsers = users.length;
+    const loggedInUsersCount = users.filter(function (usr) { return Boolean(usr.lastLoginAt || Number(usr.loginCount) > 0); }).length;
     const activeSubs = users.filter(function (usr) {
       return auth.isSubscriptionActive(usr) || auth.hasCredits(usr);
     }).length;
@@ -56,14 +165,17 @@
         usr.name.toLowerCase().indexOf(q) !== -1 ||
         usr.email.toLowerCase().indexOf(q) !== -1;
       const isSub = auth.isSubscriptionActive(usr) || auth.hasCredits(usr) || usr.role === 'admin';
+      const hasLoggedIn = Boolean(usr.lastLoginAt || Number(usr.loginCount) > 0);
       const matchPlan = planFilter === 'all' ||
         (planFilter === 'subscribed' && isSub) ||
-        (planFilter === 'free' && !isSub);
+        (planFilter === 'free' && !isSub) ||
+        (planFilter === 'logged_in' && hasLoggedIn);
       return matchSearch && matchPlan;
     });
 
     const userRows = filteredUsers.map(function (usr) {
       const st = auth.getStatusLabel(usr);
+      const isCurrent = Boolean(curUser && curUser.id === usr.id);
       const badgeCls = st.tone === 'admin'
         ? 'bg-purple-100 text-purple-700 border-purple-300'
         : st.tone === 'pro'
@@ -72,13 +184,24 @@
             ? 'bg-sky-100 text-sky-700 border-sky-300'
             : 'bg-green-100 text-emerald-800 border-green-300';
       const roleCls = usr.role === 'admin'
-        ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
+        ? 'bg-purple-100 text-purple-700 border-purple-300'
         : 'bg-green-100 text-emerald-700 border-green-300';
+      const providerIcon = usr.provider === 'google'
+        ? '<i class="fa-brands fa-google text-rose-500 mr-1"></i>Google'
+        : '<i class="fa-regular fa-envelope text-emerald-600 mr-1"></i>Email';
+      const lastLoginHtml = usr.lastLoginAt
+        ? ('<div class="text-[11px] font-semibold text-emerald-900">' + u.escapeHtml(u.formatDateTimeShort(usr.lastLoginAt)) + '</div>' +
+           '<div class="text-[10px] text-emerald-700">' + (Number(usr.loginCount) || 1) + ' login' + ((Number(usr.loginCount) || 1) > 1 ? 's' : '') + '</div>')
+        : '<span class="text-[10px] text-emerald-600/70">Seeded / Never</span>';
 
       return '<tr class="border-b border-green-200/80 hover:bg-green-50 transition-colors">' +
         '<td class="py-3 px-3">' +
-          '<div class="font-medium text-emerald-950 text-xs">' + u.escapeHtml(usr.name) + '</div>' +
+          '<div class="font-medium text-emerald-950 text-xs flex items-center gap-1.5">' +
+            (isCurrent ? '<span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Currently active session"></span>' : '') +
+            '<span>' + u.escapeHtml(usr.name) + '</span>' +
+          '</div>' +
           '<div class="text-[11px] text-emerald-700">' + u.escapeHtml(usr.email) + '</div>' +
+          '<div class="text-[10px] text-emerald-600/90 mt-0.5">' + providerIcon + '</div>' +
         '</td>' +
         '<td class="py-3 px-3">' +
           '<span class="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + roleCls + '">' + u.escapeHtml(usr.role.toUpperCase()) + '</span>' +
@@ -87,6 +210,7 @@
           '<span class="inline-flex items-center px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + badgeCls + '">' + u.escapeHtml(st.text) + '</span>' +
           (usr.subscriptionExpiry && usr.role !== 'admin' ? '<div class="text-[10px] text-emerald-600/80 mt-0.5">Exp: ' + u.escapeHtml(u.formatDateShort(usr.subscriptionExpiry)) + '</div>' : '') +
         '</td>' +
+        '<td class="py-3 px-3 whitespace-nowrap">' + lastLoginHtml + '</td>' +
         '<td class="py-3 px-3 text-xs text-emerald-800 text-center">' + Number(usr.downloads || 0) + '</td>' +
         '<td class="py-3 px-3 text-right whitespace-nowrap">' +
           '<button type="button" data-admin-action="grant" data-user-id="' + u.escapeHtml(usr.id) + '" class="px-2 py-1 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border border-emerald-300 text-[10px] font-semibold mr-1 transition">Grant Pro</button>' +
@@ -327,31 +451,37 @@
       // Users & Subscriptions Table
       '<div class="bg-white border border-green-200 rounded-xl p-4 mb-5">' +
         '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">' +
-          '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900"><i class="fa-solid fa-users-gear text-emerald-600 mr-1.5"></i> Users &amp; Subscriptions</h3>' +
+          '<div class="flex items-center gap-2 flex-wrap">' +
+            '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900"><i class="fa-solid fa-users-gear text-emerald-600 mr-1.5"></i> Users &amp; Subscriptions</h3>' +
+            '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold">' + loggedInUsersCount + ' Logged In / ' + totalUsers + ' Total</span>' +
+          '</div>' +
           '<div class="flex items-center gap-2 flex-wrap">' +
             '<div class="relative">' +
               '<i class="fa-solid fa-magnifying-glass text-emerald-600/80 text-[11px] absolute left-2.5 top-1/2 -translate-y-1/2"></i>' +
               '<input id="admin-user-search" type="text" value="' + u.escapeHtml(searchQuery) + '" placeholder="Search name or email..." class="bg-green-50 border border-green-300 rounded-lg pl-8 pr-3 py-1.5 text-xs text-emerald-950 placeholder-emerald-600/60 focus:outline-none focus:border-emerald-600 w-48" />' +
             '</div>' +
             '<select id="admin-plan-filter" class="bg-green-50 border border-green-300 rounded-lg px-2.5 py-1.5 text-xs text-emerald-950 focus:outline-none focus:border-emerald-600">' +
-              '<option value="all"' + (planFilter === 'all' ? ' selected' : '') + '>All Plans</option>' +
+              '<option value="all"' + (planFilter === 'all' ? ' selected' : '') + '>All Users (' + totalUsers + ')</option>' +
+              '<option value="logged_in"' + (planFilter === 'logged_in' ? ' selected' : '') + '>Logged In (' + loggedInUsersCount + ')</option>' +
               '<option value="subscribed"' + (planFilter === 'subscribed' ? ' selected' : '') + '>Subscribed</option>' +
               '<option value="free"' + (planFilter === 'free' ? ' selected' : '') + '>Free</option>' +
             '</select>' +
           '</div>' +
         '</div>' +
         '<div class="overflow-x-auto">' +
-          '<table class="w-full text-left border-collapse min-w-[640px]">' +
+          '<table class="w-full text-left border-collapse min-w-[740px]">' +
             '<thead><tr class="border-b border-green-300 text-[10px] uppercase tracking-wider text-emerald-700">' +
-              '<th class="py-2 px-3">User</th>' +
+              '<th class="py-2 px-3">User / Provider</th>' +
               '<th class="py-2 px-3">Role</th>' +
               '<th class="py-2 px-3">Plan / Status</th>' +
+              '<th class="py-2 px-3">Last Login</th>' +
               '<th class="py-2 px-3 text-center">PDFs</th>' +
               '<th class="py-2 px-3 text-right">Actions</th>' +
             '</tr></thead>' +
-            '<tbody>' + (userRows || '<tr><td colspan="5" class="py-6 text-center text-xs text-emerald-600/80">No users match your filter.</td></tr>') + '</tbody>' +
+            '<tbody>' + (userRows || '<tr><td colspan="6" class="py-6 text-center text-xs text-emerald-600/80">No users match your filter.</td></tr>') + '</tbody>' +
           '</table>' +
         '</div>' +
+        '<div class="mt-2.5 text-[10px] text-emerald-700 flex items-center gap-1.5"><i class="fa-solid fa-circle-info text-emerald-600"></i>Every user who signs up or logs in (Email or Google) appears here automatically sorted by most recent login. <em>(Local mode syncs across tabs in this browser; connect Firebase Firestore for all devices globally.)</em></div>' +
       '</div>' +
 
       // Recent Payment Logs
@@ -583,9 +713,42 @@
     });
   }
 
+  function initPage() {
+    if (!isPageMode() || pageInitialized) return;
+    pageInitialized = true;
+
+    const refreshBtn = document.getElementById('admin-btn-refresh');
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', function () {
+        render();
+        global.RC.utils.toast('Dashboard refreshed!', 'info', 1800);
+      });
+    }
+    const logoutBtn = document.getElementById('admin-btn-logout');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', function () {
+        global.RC.auth.logout();
+        render();
+      });
+    }
+    // Live cross-tab sync: if a user logs in / pays / opens a ticket in another tab, update instantly!
+    global.addEventListener('storage', function () {
+      if (isPageMode()) render();
+    });
+
+    render();
+  }
+
   global.RC.admin = {
     open: openModal,
     close: closeModal,
-    render: render
+    render: render,
+    initPage: initPage
   };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPage);
+  } else {
+    initPage();
+  }
 })(window);

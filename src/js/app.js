@@ -1781,7 +1781,7 @@
     }
     const zip = new global.JSZip();
     const files = [
-      'index.html', 'builder.html', '404.html', 'README.md', '.env.example', '.gitignore',
+      'index.html', 'builder.html', 'admin.html', '404.html', 'README.md', '.env.example', '.gitignore',
       'netlify.toml', 'vercel.json', 'robots.txt', 'sitemap.xml', 'site.webmanifest', 'sw.js',
       'pages/privacy.html', 'pages/terms.html', 'pages/refund.html',
       'assets/icons/favicon.svg', 'assets/images/og-banner.svg',
@@ -1905,7 +1905,7 @@
       const adBtn = document.getElementById('btn-acc-admin');
       if (adBtn) adBtn.addEventListener('click', function () {
         document.getElementById('auth-modal').classList.add('hidden');
-        admin.open();
+        global.location.href = 'admin.html';
       });
       document.getElementById('btn-acc-logout').addEventListener('click', function () {
         auth.logout();
@@ -2018,7 +2018,15 @@
       '<form id="auth-form" novalidate class="space-y-3">' +
         (isSignup ? '<div><label class="rc-label">Full Name</label><input id="auth-name" class="rc-input" placeholder="e.g. Aarav Sharma" /></div>' : '') +
         '<div><label class="rc-label">Email Address</label><input id="auth-email" type="email" autocomplete="email" class="rc-input" placeholder="you@gmail.com" /><div id="auth-email-hint" class="hidden text-[10px] mt-1 font-medium"></div></div>' +
-        '<div><label class="rc-label">Password</label><input id="auth-pass" type="password" autocomplete="current-password" class="rc-input" placeholder="••••••••" /></div>' +
+        '<div>' +
+          '<label class="rc-label" for="auth-pass">Password</label>' +
+          '<div class="relative">' +
+            '<input id="auth-pass" type="password" autocomplete="' + (isSignup ? 'new-password' : 'current-password') + '" class="rc-input pr-10" placeholder="••••••••" />' +
+            '<button type="button" id="btn-toggle-pass" aria-label="Show password" title="Show password" class="absolute inset-y-0 right-0 w-9 flex items-center justify-center text-emerald-600 hover:text-emerald-900 focus:outline-none">' +
+              '<i id="icon-toggle-pass" class="fa-solid fa-eye text-xs"></i>' +
+            '</button>' +
+          '</div>' +
+        '</div>' +
         '<div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3">' +
           '<label class="rc-label mb-1.5"><span class="flex items-center gap-1.5 font-bold text-emerald-900"><i class="fa-solid fa-ticket text-emerald-600"></i>Have a Coupon / Access Token?</span><span class="text-[10px] font-semibold text-emerald-700">1 Resume Free</span></label>' +
           '<div class="flex gap-2">' +
@@ -2049,6 +2057,22 @@
       state.authModalMode = isSignup ? 'signin' : 'signup';
       renderAuthModal();
     });
+
+    const togglePassBtn = document.getElementById('btn-toggle-pass');
+    const authPassEl = document.getElementById('auth-pass');
+    const togglePassIcon = document.getElementById('icon-toggle-pass');
+    if (togglePassBtn && authPassEl) {
+      togglePassBtn.addEventListener('click', function () {
+        const show = authPassEl.type === 'password';
+        authPassEl.type = show ? 'text' : 'password';
+        if (togglePassIcon) {
+          togglePassIcon.className = show ? 'fa-solid fa-eye-slash text-xs' : 'fa-solid fa-eye text-xs';
+        }
+        togglePassBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        togglePassBtn.setAttribute('title', show ? 'Hide password' : 'Show password');
+        authPassEl.focus();
+      });
+    }
 
     const applyGuestTok = document.getElementById('btn-auth-apply-token');
     if (applyGuestTok) {
@@ -2849,7 +2873,13 @@
       openAuthModal('signin');
     });
     document.getElementById('btn-open-pricing').addEventListener('click', openPricingModal);
-    document.getElementById('btn-open-admin').addEventListener('click', admin.open);
+    document.getElementById('btn-open-admin').addEventListener('click', function () {
+      if (!auth.isAdmin()) {
+        u.toast('Admin access required to view this dashboard.', 'error');
+        return;
+      }
+      global.location.href = 'admin.html';
+    });
     document.getElementById('btn-download-pdf').addEventListener('click', downloadPdf);
 
     // Paste modal
@@ -2873,7 +2903,7 @@
         if (el) el.classList.add('hidden');
       });
     });
-    ['paste-modal', 'auth-modal', 'pricing-modal', 'admin-modal', 'clear-modal', 'spellcheck-modal', 'arrange-modal'].forEach(function (id) {
+    ['paste-modal', 'auth-modal', 'pricing-modal', 'clear-modal', 'spellcheck-modal', 'arrange-modal', 'help-modal'].forEach(function (id) {
       const modal = document.getElementById(id);
       if (modal) {
         modal.addEventListener('click', function (e) {

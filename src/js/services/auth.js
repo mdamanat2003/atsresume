@@ -280,6 +280,14 @@
     return { text: 'Free Plan', tone: 'free' };
   }
 
+  function recordLogin(users, userId) {
+    const usr = users.find(function (x) { return x.id === userId; });
+    if (!usr) return;
+    usr.lastLoginAt = new Date().toISOString();
+    usr.loginCount = (Number(usr.loginCount) || 0) + 1;
+    saveUsers(users);
+  }
+
   function loginWithEmail(email, password) {
     const emailCheck = u.validateEmail(email);
     if (!emailCheck.ok) {
@@ -300,6 +308,7 @@
     if (user.passwordHash !== u.demoHash(password)) {
       return { ok: false, error: 'Incorrect password. Please try again.' };
     }
+    recordLogin(users, user.id);
     setSession(user.id);
     return { ok: true, user: user };
   }
@@ -333,6 +342,8 @@
       credits: 0,
       subscriptionExpiry: null,
       downloads: 0,
+      loginCount: 1,
+      lastLoginAt: new Date().toISOString(),
       createdAt: new Date().toISOString()
     };
     users.unshift(newUser);
@@ -366,10 +377,14 @@
         credits: 0,
         subscriptionExpiry: null,
         downloads: 0,
+        loginCount: 1,
+        lastLoginAt: new Date().toISOString(),
         createdAt: new Date().toISOString()
       };
       users.unshift(user);
       saveUsers(users);
+    } else {
+      recordLogin(users, user.id);
     }
     setSession(user.id);
     return { ok: true, user: user };
