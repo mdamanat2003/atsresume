@@ -134,7 +134,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <!-- Template styles (for live mini A4 previews on homepage) + Landing CSS -->
-  <link rel="stylesheet" href="src/styles/styles.css?v=2.7" />
+  <link rel="stylesheet" href="src/styles/styles.css?v=4.2" />
   <link rel="stylesheet" href="src/styles/landing.css?v=2.7" />
   <!-- Vercel Web Analytics -->
   <script>
@@ -237,7 +237,7 @@
       <div class="lg:col-span-6 relative flex justify-center">
         <div class="relative w-full max-w-[440px]">
           <div class="rc-hero-mockup">
-            <div id="hero-resume-scaler" class="rc-hero-scaler"></div>
+            <div id="hero-resume-scaler" translate="no" class="rc-hero-scaler notranslate" dir="ltr"></div>
           </div>
 
           <!-- Floating Badge 1: ATS Score -->
@@ -502,8 +502,11 @@
         <a href="builder.html?modal=help" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold transition"><i class="fa-solid fa-life-ring text-emerald-300"></i> Help</a>
       </div>
 
-      <div class="text-[11px] text-emerald-300/70">
-        © <span id="lp-year">2026</span> ResumeCraft Pro. All rights reserved.
+      <div class="flex items-center gap-3">
+        <div id="rc-lang-slot-home" class="w-40"></div>
+        <div class="text-[11px] text-emerald-300/70">
+          © <span id="lp-year">2026</span> ResumeCraft Pro. All rights reserved.
+        </div>
       </div>
     </div>
   </footer>
@@ -514,6 +517,7 @@
   <script src="src/js/data/departments.js?v=3.6"></script>
   <script src="src/js/features/templates.js?v=3.6"></script>
   <script src="src/js/pages/landing.js?v=3.6"></script>
-  <script src="src/js/services/pwa.js?v=3.6" defer></script>
+  <script src="src/js/services/i18n.js?v=4.2" defer></script>
+  <script src="src/js/services/pwa.js?v=4.2" defer></script>
 </body>
 </html>

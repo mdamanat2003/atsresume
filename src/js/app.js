@@ -1791,7 +1791,7 @@
       'src/js/data/departments.js',
       'src/js/features/parser.js', 'src/js/features/templates.js',
       'src/js/features/pdf-export.js', 'src/js/features/spellcheck.js',
-      'src/js/services/notifications.js', 'src/js/services/auth.js', 'src/js/services/firebase-sync.js', 'src/js/services/security.js',
+      'src/js/services/notifications.js', 'src/js/services/i18n.js', 'src/js/services/auth.js', 'src/js/services/firebase-sync.js', 'src/js/services/security.js',
       'src/js/services/admin.js', 'src/js/services/pwa.js',
       'src/js/pages/landing.js', 'src/js/app.js',
       'backend/firestore.rules',

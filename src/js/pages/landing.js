@@ -76,7 +76,7 @@
       return '<div class="group bg-white border border-green-200 hover:border-emerald-500 rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition flex flex-col">' +
         '<div class="p-3 bg-green-100/75 border-b border-green-200 relative">' +
           '<div class="rc-lp-thumb-stage">' +
-            '<div class="rc-lp-thumb-scaler">' +
+            '<div class="rc-lp-thumb-scaler notranslate" translate="no" dir="ltr">' +
               tpls.render(t.id, sampleData, { accent: '#16a34a', font: 'inter', density: 'compact' }) +
             '</div>' +
           '</div>' +

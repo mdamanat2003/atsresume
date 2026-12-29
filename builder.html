@@ -48,7 +48,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
-  <link rel="stylesheet" href="src/styles/styles.css?v=2.7" />
+  <link rel="stylesheet" href="src/styles/styles.css?v=4.2" />
   <!-- Vercel Web Analytics -->
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
@@ -108,6 +108,8 @@
           <button type="button" id="util-load-json" class="w-full text-left px-3 py-2 rounded-lg hover:bg-green-100 text-xs text-emerald-900 flex items-center gap-2.5"><i class="fa-solid fa-upload text-sky-600 w-4"></i> Load JSON Backup</button>
           <button type="button" id="util-export-zip" class="w-full text-left px-3 py-2 rounded-lg hover:bg-green-100 text-xs text-emerald-900 flex items-center gap-2.5"><i class="fa-solid fa-file-zipper text-violet-600 w-4"></i> Download Source .ZIP</button>
           <button type="button" id="util-open-help" class="w-full text-left px-3 py-2 rounded-lg hover:bg-green-100 text-xs text-emerald-900 flex items-center gap-2.5"><i class="fa-solid fa-life-ring text-emerald-600 w-4"></i> Help &amp; Support</button>
+          <div class="my-1 border-t border-green-200"></div>
+          <div id="rc-lang-slot-builder" class="px-2.5 py-1.5" onclick="event.stopPropagation()"></div>
           <div class="my-1 border-t border-green-200"></div>
           <button type="button" id="util-clear-all" class="w-full text-left px-3 py-2 rounded-lg hover:bg-rose-100 text-xs text-rose-700 flex items-center gap-2.5"><i class="fa-solid fa-trash-can w-4"></i> Clear All Data</button>
         </div>
@@ -221,8 +223,8 @@
         <div id="preview-scale-outer" class="flex justify-center" style="width:100%;">
           <div id="preview-scale-wrap" class="rc-a4-scale-wrap">
             <div id="preview-stage" class="rc-a4-frame">
-              <!-- Live Resume Rendered Here -->
-              <div id="resume-preview-root"></div>
+              <!-- Live Resume Rendered Here (Protected from auto-translation) -->
+              <div id="resume-preview-root" translate="no" class="notranslate" dir="ltr"></div>
 
               <!-- Dynamic Diagonal Watermark Overlay -->
               <div id="preview-watermark" class="hidden"></div>
@@ -384,12 +386,13 @@
   <script src="src/js/features/templates.js?v=4.1"></script>
   <script src="src/js/features/pdf-export.js?v=4.1"></script>
   <script src="src/js/features/spellcheck.js?v=4.1"></script>
-  <script src="src/js/services/notifications.js?v=4.1"></script>
-  <script src="src/js/services/auth.js?v=4.1"></script>
-  <script src="src/js/services/firebase-sync.js?v=4.1"></script>
-  <script src="src/js/services/security.js?v=4.1"></script>
-  <script src="src/js/services/admin.js?v=4.1"></script>
-  <script src="src/js/services/pwa.js?v=4.1" defer></script>
-  <script src="src/js/app.js?v=4.1"></script>
+  <script src="src/js/services/notifications.js?v=4.2"></script>
+  <script src="src/js/services/i18n.js?v=4.2"></script>
+  <script src="src/js/services/auth.js?v=4.2"></script>
+  <script src="src/js/services/firebase-sync.js?v=4.2"></script>
+  <script src="src/js/services/security.js?v=4.2"></script>
+  <script src="src/js/services/admin.js?v=4.2"></script>
+  <script src="src/js/services/pwa.js?v=4.2" defer></script>
+  <script src="src/js/app.js?v=4.2"></script>
 </body>
 </html>
