@@ -1791,7 +1791,7 @@
       'src/js/data/departments.js',
       'src/js/features/parser.js', 'src/js/features/templates.js',
       'src/js/features/pdf-export.js', 'src/js/features/spellcheck.js',
-      'src/js/services/auth.js', 'src/js/services/security.js',
+      'src/js/services/auth.js', 'src/js/services/firebase-sync.js', 'src/js/services/security.js',
       'src/js/services/admin.js', 'src/js/services/pwa.js',
       'src/js/pages/landing.js', 'src/js/app.js',
       'backend/firestore.rules',
@@ -1907,8 +1907,9 @@
         document.getElementById('auth-modal').classList.add('hidden');
         global.location.href = 'admin.html';
       });
-      document.getElementById('btn-acc-logout').addEventListener('click', function () {
-        auth.logout();
+      document.getElementById('btn-acc-logout').addEventListener('click', async function () {
+        if (global.RC.cloud && global.RC.cloud.isReady()) await global.RC.cloud.signOut();
+        else auth.logout();
         document.getElementById('auth-modal').classList.add('hidden');
         u.toast('Signed out. Preview protection re-enabled.', 'info');
       });
@@ -2134,23 +2135,46 @@
       });
     }
 
-    document.getElementById('btn-google-auth').addEventListener('click', function () {
+    document.getElementById('btn-google-auth').addEventListener('click', async function () {
+      if (global.RC.cloud && global.RC.cloud.isReady()) {
+        const gBtn = document.getElementById('btn-google-auth');
+        const errBox = document.getElementById('auth-error');
+        if (gBtn) gBtn.disabled = true;
+        const res = await global.RC.cloud.signInWithGoogle();
+        if (gBtn) gBtn.disabled = false;
+        if (!res.ok) {
+          if (errBox) { errBox.textContent = res.error; errBox.classList.remove('hidden'); }
+          return;
+        }
+        tryRedeemPendingToken();
+        document.getElementById('auth-modal').classList.add('hidden');
+        u.toast('Signed in with Google as ' + res.user.email, 'success');
+        return;
+      }
       state.authModalMode = 'google';
       renderAuthModal();
     });
 
-    document.getElementById('auth-form').addEventListener('submit', function (e) {
+    document.getElementById('auth-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       const errBox = document.getElementById('auth-error');
+      const submitBtn = e.target.querySelector('button[type="submit"]');
       const email = document.getElementById('auth-email').value;
       const pass = document.getElementById('auth-pass').value;
+      const useCloud = Boolean(global.RC.cloud && global.RC.cloud.isReady());
       let res;
+      if (submitBtn) submitBtn.disabled = true;
       if (isSignup) {
         const name = document.getElementById('auth-name').value;
-        res = auth.signupWithEmail(name, email, pass);
+        res = useCloud
+          ? await global.RC.cloud.signUpWithEmail(name, email, pass)
+          : auth.signupWithEmail(name, email, pass);
       } else {
-        res = auth.loginWithEmail(email, pass);
+        res = useCloud
+          ? await global.RC.cloud.signInWithEmail(email, pass)
+          : auth.loginWithEmail(email, pass);
       }
+      if (submitBtn) submitBtn.disabled = false;
       if (!res.ok) {
         errBox.textContent = res.error;
         if (res.suggestion) {

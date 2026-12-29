@@ -16,15 +16,20 @@
     APP_NAME: 'ResumeCraft Pro',
     VERSION: '1.0.0',
 
-    // Optional Firebase Auth + Firestore config (leave apiKey empty for local mode)
+    // Firebase Auth + Cloud Firestore (Spark Free Plan — awsmresume-693fc)
+    // Note: These are public client SDK identifiers; security is enforced by backend/firestore.rules.
     FIREBASE_CONFIG: {
-      apiKey: '',
-      authDomain: '',
-      projectId: '',
-      storageBucket: '',
-      messagingSenderId: '',
-      appId: ''
+      apiKey: 'AIzaSyArylS_u62F3d2-p99dJoERQxvLZQRXaL8',
+      authDomain: 'awsmresume-693fc.firebaseapp.com',
+      projectId: 'awsmresume-693fc',
+      storageBucket: 'awsmresume-693fc.firebasestorage.app',
+      messagingSenderId: '213193833731',
+      appId: '1:213193833731:web:443bc37fbcf17b87453d36',
+      measurementId: 'G-K3GB2S1SFS'
     },
+
+    // Add your Admin Google/Email address(es) here, OR set role: "admin" in Firestore users/{uid}
+    ADMIN_EMAILS: [],
 
     // Optional Razorpay / Cashfree checkout key (leave empty for UPI QR mode)
     RAZORPAY_KEY_ID: '',

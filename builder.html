@@ -371,18 +371,24 @@
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-3 sm:bottom-4 left-3 right-3 sm:left-auto sm:right-4 z-[60] flex flex-col gap-2 pointer-events-none sm:max-w-sm"></div>
 
+  <!-- Firebase v10 Compat SDK (Spark Free Plan — Auth + Firestore) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
   <!-- Ordered Application Modules -->
-  <script src="src/js/core/config.js?v=3.6"></script>
-  <script src="src/js/core/utils.js?v=3.6"></script>
-  <script src="src/js/data/departments.js?v=3.6"></script>
-  <script src="src/js/features/parser.js?v=3.6"></script>
-  <script src="src/js/features/templates.js?v=3.6"></script>
-  <script src="src/js/features/pdf-export.js?v=3.6"></script>
-  <script src="src/js/features/spellcheck.js?v=3.6"></script>
-  <script src="src/js/services/auth.js?v=3.9"></script>
-  <script src="src/js/services/security.js?v=3.9"></script>
-  <script src="src/js/services/admin.js?v=3.9"></script>
-  <script src="src/js/services/pwa.js?v=3.9" defer></script>
-  <script src="src/js/app.js?v=3.9"></script>
+  <script src="src/js/core/config.js?v=4.0"></script>
+  <script src="src/js/core/utils.js?v=4.0"></script>
+  <script src="src/js/data/departments.js?v=4.0"></script>
+  <script src="src/js/features/parser.js?v=4.0"></script>
+  <script src="src/js/features/templates.js?v=4.0"></script>
+  <script src="src/js/features/pdf-export.js?v=4.0"></script>
+  <script src="src/js/features/spellcheck.js?v=4.0"></script>
+  <script src="src/js/services/auth.js?v=4.0"></script>
+  <script src="src/js/services/firebase-sync.js?v=4.0"></script>
+  <script src="src/js/services/security.js?v=4.0"></script>
+  <script src="src/js/services/admin.js?v=4.0"></script>
+  <script src="src/js/services/pwa.js?v=4.0" defer></script>
+  <script src="src/js/app.js?v=4.0"></script>
 </body>
 </html>

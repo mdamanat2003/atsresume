@@ -13,7 +13,33 @@
   const u = global.RC.utils;
   const cfg = global.RC.CONFIG;
 
+  function isCloudEnabled() {
+    return Boolean(cfg.FIREBASE_CONFIG && cfg.FIREBASE_CONFIG.apiKey && cfg.FIREBASE_CONFIG.projectId);
+  }
+
+  function cloudReady() {
+    return Boolean(global.RC.cloud && global.RC.cloud.isReady());
+  }
+
   function seedInitialData() {
+    // When Firebase Cloud mode is configured, never inject fake demo accounts/payments/tokens
+    if (isCloudEnabled()) {
+      if (!u.safeStorageGet(cfg.STORAGE_KEYS.USERS, null)) u.safeStorageSet(cfg.STORAGE_KEYS.USERS, []);
+      if (!u.safeStorageGet(cfg.STORAGE_KEYS.PAYMENTS, null)) u.safeStorageSet(cfg.STORAGE_KEYS.PAYMENTS, []);
+      if (!u.safeStorageGet(cfg.STORAGE_KEYS.TOKENS, null)) u.safeStorageSet(cfg.STORAGE_KEYS.TOKENS, []);
+      if (!u.safeStorageGet(cfg.STORAGE_KEYS.SETTINGS, null)) {
+        u.safeStorageSet(cfg.STORAGE_KEYS.SETTINGS, {
+          watermarkEnabled: true,
+          blurShieldEnabled: true,
+          upiId: '',
+          payeeName: 'ResumeCraft Pro',
+          adminWhatsapp: '',
+          upiQrImage: cfg.DEFAULT_UPI_QR_IMAGE || 'assets/payments/upi-qr.jpg'
+        });
+      }
+      return;
+    }
+
     let users = u.safeStorageGet(cfg.STORAGE_KEYS.USERS, null);
     if (!users || !Array.isArray(users) || !users.length) {
       const now = Date.now();
@@ -213,8 +239,45 @@
   function updateSettings(patch) {
     const next = Object.assign({}, getSettings(), patch);
     u.safeStorageSet(cfg.STORAGE_KEYS.SETTINGS, next);
+    if (cloudReady()) global.RC.cloud.syncSettingsDoc(next);
     if (global.RC.security) global.RC.security.apply();
     return next;
+  }
+
+  // ---- Internal Cloud Sync Bridges (called by firebase-sync.js) ----
+  function _upsertCloudUser(usr, setAsCurrent) {
+    if (!usr || !usr.id) return;
+    const users = getUsers().slice();
+    const idx = users.findIndex(function (x) { return x.id === usr.id; });
+    if (idx === -1) users.unshift(usr);
+    else users[idx] = Object.assign({}, users[idx], usr);
+    saveUsers(users);
+    if (setAsCurrent) {
+      u.safeStorageSet(cfg.STORAGE_KEYS.SESSION, { userId: usr.id, loginAt: new Date().toISOString() });
+    }
+    notifyChange();
+  }
+
+  function _clearSessionOnly() {
+    localStorage.removeItem(cfg.STORAGE_KEYS.SESSION);
+    notifyChange();
+  }
+
+  function _setCloudCollection(kind, list) {
+    const safeList = Array.isArray(list) ? list : [];
+    if (kind === 'users') saveUsers(safeList);
+    else if (kind === 'payments') savePayments(safeList);
+    else if (kind === 'tokens') saveTokens(safeList);
+    else if (kind === 'tickets') saveSupportTickets(safeList);
+    notifyChange();
+  }
+
+  function _applyCloudSettings(data) {
+    if (!data || typeof data !== 'object') return;
+    const next = Object.assign({}, getSettings(), data);
+    u.safeStorageSet(cfg.STORAGE_KEYS.SETTINGS, next);
+    if (global.RC.security) global.RC.security.apply();
+    notifyChange();
   }
 
   function getCurrentUser() {
@@ -459,6 +522,9 @@
       }
     }
     saveUsers(users);
+    if (cloudReady()) {
+      global.RC.cloud.syncUserPatch(user.id, { downloads: user.downloads });
+    }
     notifyChange();
   }
 
@@ -475,7 +541,7 @@
     saveUsers(users);
 
     const payments = getPayments();
-    payments.unshift({
+    const admTxn = {
       id: 'ADM_' + Math.floor(100000 + Math.random() * 899999),
       userId: usr.id,
       userEmail: usr.email,
@@ -485,8 +551,13 @@
       amount: 0,
       status: 'granted',
       createdAt: new Date().toISOString()
-    });
+    };
+    payments.unshift(admTxn);
     savePayments(payments);
+    if (cloudReady()) {
+      global.RC.cloud.syncUserPatch(usr.id, { plan: usr.plan, planLabel: usr.planLabel, subscriptionExpiry: usr.subscriptionExpiry });
+      global.RC.cloud.syncPaymentDoc(admTxn);
+    }
     notifyChange();
     return { ok: true, user: usr };
   }
@@ -501,6 +572,9 @@
     usr.credits = 0;
     usr.subscriptionExpiry = null;
     saveUsers(users);
+    if (cloudReady()) {
+      global.RC.cloud.syncUserPatch(usr.id, { plan: 'free', planLabel: 'Free', credits: 0, subscriptionExpiry: null });
+    }
     notifyChange();
     return { ok: true, user: usr };
   }
@@ -519,6 +593,9 @@
     }
     usr.role = usr.role === 'admin' ? 'user' : 'admin';
     saveUsers(users);
+    if (cloudReady()) {
+      global.RC.cloud.syncUserPatch(usr.id, { role: usr.role });
+    }
     notifyChange();
     return { ok: true, user: usr };
   }
@@ -622,6 +699,7 @@
     };
     tokens.unshift(newTok);
     saveTokens(tokens);
+    if (cloudReady()) global.RC.cloud.syncTokenDoc(newTok);
     return { ok: true, token: newTok };
   }
 
@@ -632,6 +710,7 @@
     if (!tok) return { ok: false, error: 'Token not found.' };
     tok.active = !tok.active;
     saveTokens(tokens);
+    if (cloudReady()) global.RC.cloud.syncTokenDoc(tok);
     return { ok: true, token: tok };
   }
 
@@ -639,6 +718,7 @@
     if (!isAdmin()) return { ok: false, error: 'Admin access required.' };
     const tokens = getTokens().filter(function (t) { return t.id !== tokenId; });
     saveTokens(tokens);
+    if (cloudReady()) global.RC.cloud.deleteTokenDoc(tokenId);
     return { ok: true };
   }
 
@@ -726,6 +806,7 @@
     };
     payments.unshift(txn);
     savePayments(payments);
+    if (cloudReady()) global.RC.cloud.syncPaymentDoc(txn);
     notifyChange();
     return { ok: true, transaction: txn };
   }
@@ -775,6 +856,10 @@
 
     saveUsers(users);
     savePayments(payments);
+    if (cloudReady()) {
+      global.RC.cloud.syncUserPatch(usr.id, { plan: usr.plan, planLabel: usr.planLabel, credits: usr.credits, subscriptionExpiry: usr.subscriptionExpiry });
+      global.RC.cloud.syncPaymentDoc(txn);
+    }
     notifyChange();
     return { ok: true, user: usr, transaction: txn, plan: plan };
   }
@@ -789,6 +874,7 @@
     txn.verifiedAt = new Date().toISOString();
     txn.verifiedBy = (getCurrentUser() || {}).email || 'admin';
     savePayments(payments);
+    if (cloudReady()) global.RC.cloud.syncPaymentDoc(txn);
     notifyChange();
     return { ok: true, transaction: txn };
   }
@@ -842,6 +928,7 @@
     const list = getSupportTickets();
     list.unshift(ticket);
     saveSupportTickets(list);
+    if (cloudReady()) global.RC.cloud.syncTicketDoc(ticket);
     return { ok: true, ticket: ticket };
   }
 
@@ -853,6 +940,7 @@
     if (!t) return { ok: false, error: 'Ticket not found.' };
     t.status = status === 'open' ? 'open' : 'resolved';
     saveSupportTickets(list);
+    if (cloudReady()) global.RC.cloud.syncTicketDoc(t);
     return { ok: true, ticket: t };
   }
 
@@ -861,12 +949,14 @@
     if (!isAdmin(cur)) return { ok: false, error: 'Admin access required.' };
     const list = getSupportTickets().filter(function (x) { return x.id !== ticketId; });
     saveSupportTickets(list);
+    if (cloudReady()) global.RC.cloud.deleteTicketDoc(ticketId);
     return { ok: true };
   }
 
   seedInitialData();
 
   global.RC.auth = {
+    isCloudEnabled: isCloudEnabled,
     getUsers: getUsers,
     getPayments: getPayments,
     getSettings: getSettings,
@@ -904,6 +994,10 @@
     submitSupportTicket: submitSupportTicket,
     adminResolveTicket: adminResolveTicket,
     adminDeleteTicket: adminDeleteTicket,
+    _upsertCloudUser: _upsertCloudUser,
+    _clearSessionOnly: _clearSessionOnly,
+    _setCloudCollection: _setCloudCollection,
+    _applyCloudSettings: _applyCloudSettings,
     onChange: onChange
   };
 })(window);

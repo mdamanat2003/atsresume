@@ -7,11 +7,15 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() &&
-        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    // Users: profile edits allowed, but role/plan/credits/subscriptionExpiry are SERVER/ADMIN ONLY!
+    // Users:
+    // - Anyone signed in can read their own profile; Admin can read/list ALL users.
+    // - Users can create their own profile ONLY as role='user', plan='free', credits=0.
+    // - Users can update safe profile/login fields, NOT role/plan/credits/subscriptionExpiry.
     match /users/{userId} {
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
       allow create: if isSignedIn() && request.auth.uid == userId
@@ -21,29 +25,41 @@ service cloud.firestore {
       allow update: if isAdmin() || (
         isSignedIn() && request.auth.uid == userId
         && !request.resource.data.diff(resource.data).affectedKeys()
-            .hasAny(['role', 'plan', 'credits', 'subscriptionExpiry', 'planLabel'])
+            .hasAny(['role', 'plan', 'planLabel', 'credits', 'subscriptionExpiry'])
       );
       allow delete: if isAdmin();
     }
 
-    // Resumes: private per owner (Admin read-only if needed)
-    match /resumes/{userId} {
-      allow read, write: if isSignedIn() && request.auth.uid == userId;
-      allow read: if isAdmin();
-    }
-
-    // Payments: written ONLY by verified backend webhook/function
+    // Payments (Manual UPI QR Verification Queue):
+    // - Signed-in users can read their own payments and create PENDING requests only.
+    // - Only Admin can approve/reject/update/delete payments.
     match /payments/{paymentId} {
       allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
-      allow write: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update, delete: if isAdmin();
     }
 
-    // Access Tokens: managed by Admin, redeemed ONLY via backend transaction
+    // Access Tokens:
+    // - Admin has full control (issue, pause, delete).
     match /tokens/{tokenId} {
       allow read, write: if isAdmin();
     }
 
-    // Global Security Settings: readable by clients, writable only by Admin
+    // Help & Support Tickets:
+    // - Anyone (signed-in or guest) can submit a new OPEN ticket.
+    // - Only Admin can read, resolve, or delete tickets.
+    match /tickets/{ticketId} {
+      allow create: if request.resource.data.status == 'open'
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 8;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Global App Settings (watermark, blur shield, QR image):
+    // - Publicly readable so free previews apply global security & show checkout QR.
+    // - Only Admin can modify.
     match /settings/global {
       allow read: if true;
       allow write: if isAdmin();

@@ -66,7 +66,7 @@
               '</div>'
             : '<div id="adm-login-err" class="hidden mb-3 px-3 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-xs font-medium"></div>' +
               '<form id="adm-login-form" novalidate class="space-y-3">' +
-                '<div><label class="rc-label" for="adm-login-email">Admin Email</label><input id="adm-login-email" type="email" autocomplete="email" class="rc-input" placeholder="admin@resumecraft.pro" required /></div>' +
+                '<div><label class="rc-label" for="adm-login-email">Admin Email</label><input id="adm-login-email" type="email" autocomplete="email" class="rc-input" placeholder="you@gmail.com" required /></div>' +
                 '<div>' +
                   '<label class="rc-label" for="adm-login-pass">Password</label>' +
                   '<div class="relative">' +
@@ -74,16 +74,42 @@
                     '<button type="button" id="adm-toggle-pass" aria-label="Show password" title="Show password" class="absolute inset-y-0 right-0 w-9 flex items-center justify-center text-emerald-600 hover:text-emerald-900"><i id="adm-icon-pass" class="fa-solid fa-eye text-xs"></i></button>' +
                   '</div>' +
                 '</div>' +
-                '<button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-lg transition">Sign In to Admin Dashboard</button>' +
+                '<button type="submit" id="adm-submit-btn" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-lg transition">Sign In to Admin Dashboard</button>' +
               '</form>' +
+              (global.RC.cloud && global.RC.cloud.isReady()
+                ? '<div class="relative flex items-center my-3"><div class="flex-1 border-t border-green-200"></div><span class="px-3 text-[10px] uppercase tracking-wider text-emerald-600/80">or</span><div class="flex-1 border-t border-green-200"></div></div>' +
+                  '<button type="button" id="adm-google-btn" class="w-full py-2.5 rounded-xl bg-white hover:bg-green-50 text-slate-900 border border-green-300 text-xs font-bold flex items-center justify-center gap-2 shadow transition"><i class="fa-brands fa-google text-rose-500"></i> Continue with Google</button>'
+                : '') +
               '<div class="mt-4 text-center"><a href="builder.html" class="text-xs font-semibold text-emerald-700 hover:underline">← Back to Resume Builder</a></div>') +
         '</div>' +
       '</div>';
 
     const switchBtn = document.getElementById('adm-gate-switch');
     if (switchBtn) {
-      switchBtn.addEventListener('click', function () {
-        auth.logout();
+      switchBtn.addEventListener('click', async function () {
+        if (global.RC.cloud && global.RC.cloud.isReady()) await global.RC.cloud.signOut();
+        else auth.logout();
+        render();
+      });
+    }
+
+    const gBtn = document.getElementById('adm-google-btn');
+    if (gBtn) {
+      gBtn.addEventListener('click', async function () {
+        const err = document.getElementById('adm-login-err');
+        gBtn.disabled = true;
+        const res = await global.RC.cloud.signInWithGoogle();
+        gBtn.disabled = false;
+        if (!res.ok) {
+          if (err) { err.textContent = res.error; err.classList.remove('hidden'); }
+          return;
+        }
+        if (!auth.isAdmin(res.user)) {
+          u.toast('Signed in, but this account does not have Admin role yet.', 'warning', 4500);
+        } else {
+          global.RC.cloud.subscribeAdminData();
+          u.toast('Welcome back, ' + res.user.name + '!', 'success', 2600);
+        }
         render();
       });
     }
@@ -103,12 +129,17 @@
 
     const form = document.getElementById('adm-login-form');
     if (form) {
-      form.addEventListener('submit', function (e) {
+      form.addEventListener('submit', async function (e) {
         e.preventDefault();
         const err = document.getElementById('adm-login-err');
+        const subBtn = document.getElementById('adm-submit-btn');
         const email = document.getElementById('adm-login-email').value;
         const pass = document.getElementById('adm-login-pass').value;
-        const res = auth.loginWithEmail(email, pass);
+        if (subBtn) subBtn.disabled = true;
+        const res = (global.RC.cloud && global.RC.cloud.isReady())
+          ? await global.RC.cloud.signInWithEmail(email, pass)
+          : auth.loginWithEmail(email, pass);
+        if (subBtn) subBtn.disabled = false;
         if (!res.ok) {
           err.textContent = res.error;
           err.classList.remove('hidden');
@@ -118,6 +149,9 @@
           err.textContent = 'This account does not have Admin access.';
           err.classList.remove('hidden');
           return;
+        }
+        if (global.RC.cloud && global.RC.cloud.isReady()) {
+          global.RC.cloud.subscribeAdminData();
         }
         u.toast('Welcome back, ' + res.user.name + '!', 'success', 2600);
         render();
@@ -454,6 +488,7 @@
           '<div class="flex items-center gap-2 flex-wrap">' +
             '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900"><i class="fa-solid fa-users-gear text-emerald-600 mr-1.5"></i> Users &amp; Subscriptions</h3>' +
             '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold">' + loggedInUsersCount + ' Logged In / ' + totalUsers + ' Total</span>' +
+            (global.RC.cloud && global.RC.cloud.isReady() ? '<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300 text-[10px] font-bold inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>Live Cloud</span>' : '') +
           '</div>' +
           '<div class="flex items-center gap-2 flex-wrap">' +
             '<div class="relative">' +
@@ -719,17 +754,24 @@
 
     const refreshBtn = document.getElementById('admin-btn-refresh');
     if (refreshBtn) {
-      refreshBtn.addEventListener('click', function () {
+      refreshBtn.addEventListener('click', async function () {
+        if (global.RC.cloud && global.RC.cloud.isReady() && global.RC.auth.isAdmin()) {
+          await global.RC.cloud.refreshAdminData();
+        }
         render();
         global.RC.utils.toast('Dashboard refreshed!', 'info', 1800);
       });
     }
     const logoutBtn = document.getElementById('admin-btn-logout');
     if (logoutBtn) {
-      logoutBtn.addEventListener('click', function () {
-        global.RC.auth.logout();
+      logoutBtn.addEventListener('click', async function () {
+        if (global.RC.cloud && global.RC.cloud.isReady()) await global.RC.cloud.signOut();
+        else global.RC.auth.logout();
         render();
       });
+    }
+    if (global.RC.cloud && global.RC.cloud.isReady() && global.RC.auth.isAdmin()) {
+      global.RC.cloud.subscribeAdminData();
     }
     // Live cross-tab sync: if a user logs in / pays / opens a ticket in another tab, update instantly!
     global.addEventListener('storage', function () {
