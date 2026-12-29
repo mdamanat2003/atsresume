@@ -1791,7 +1791,7 @@
       'src/js/data/departments.js',
       'src/js/features/parser.js', 'src/js/features/templates.js',
       'src/js/features/pdf-export.js', 'src/js/features/spellcheck.js',
-      'src/js/services/auth.js', 'src/js/services/firebase-sync.js', 'src/js/services/security.js',
+      'src/js/services/notifications.js', 'src/js/services/auth.js', 'src/js/services/firebase-sync.js', 'src/js/services/security.js',
       'src/js/services/admin.js', 'src/js/services/pwa.js',
       'src/js/pages/landing.js', 'src/js/app.js',
       'backend/firestore.rules',
@@ -1877,6 +1877,13 @@
           (user.role === 'admin'
             ? '<button type="button" id="btn-acc-admin" class="w-full py-2.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold transition"><i class="fa-solid fa-gauge-high mr-1.5"></i>Open Admin Dashboard</button>'
             : '') +
+          (global.RC.notify
+            ? '<button type="button" id="btn-acc-notify" class="w-full py-2 rounded-lg ' +
+                (global.RC.notify.getPermission() === 'granted' ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : 'bg-white hover:bg-green-50 border-green-300 text-emerald-900') +
+                ' border text-xs font-semibold transition"><i class="fa-solid fa-bell mr-1.5 ' +
+                (global.RC.notify.getPermission() === 'granted' ? 'text-emerald-600' : 'text-amber-600') +
+                '"></i>' + (global.RC.notify.getPermission() === 'granted' ? 'Payment Alerts ON ✓' : 'Enable Payment Alerts') + '</button>'
+            : '') +
           '<button type="button" id="btn-acc-logout" class="w-full py-2 rounded-lg bg-green-100 hover:bg-rose-100 border border-green-300 hover:border-rose-300 text-xs font-semibold text-emerald-900 transition"><i class="fa-solid fa-right-from-bracket mr-1.5"></i>Sign Out</button>' +
         '</div>';
 
@@ -1907,6 +1914,19 @@
         document.getElementById('auth-modal').classList.add('hidden');
         global.location.href = 'admin.html';
       });
+      const accNotifyBtn = document.getElementById('btn-acc-notify');
+      if (accNotifyBtn && global.RC.notify) {
+        accNotifyBtn.addEventListener('click', async function () {
+          if (global.RC.notify.getPermission() === 'granted') {
+            global.RC.notify.send({ title: 'Payment Alerts ON ✓', body: 'We will notify you instantly when your payment is approved.', kind: 'success', url: 'builder.html' });
+            return;
+          }
+          const res = await global.RC.notify.requestPermission();
+          if (res.ok) global.RC.notify.send({ title: 'Payment Alerts Enabled!', body: 'You will get notified as soon as Admin approves your payment.', kind: 'success', url: 'builder.html' });
+          else if (res.error) u.toast(res.error, 'warning', 4500);
+          renderAuthModal();
+        });
+      }
       document.getElementById('btn-acc-logout').addEventListener('click', async function () {
         if (global.RC.cloud && global.RC.cloud.isReady()) await global.RC.cloud.signOut();
         else auth.logout();
@@ -2239,13 +2259,29 @@
             '<div class="flex justify-between"><span class="text-emerald-700">Account Email</span><span class="text-emerald-900">' + u.escapeHtml(txn.userEmail) + '</span></div>' +
             '<div class="flex justify-between"><span class="text-emerald-700">Status</span><span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold uppercase">Pending Verification</span></div>' +
           '</div>' +
-          '<div class="flex flex-col sm:flex-row gap-2 justify-center">' +
+          '<div class="flex flex-col sm:flex-row gap-2 justify-center flex-wrap">' +
+            (global.RC.notify && global.RC.notify.getPermission() !== 'granted' && global.RC.notify.getPermission() !== 'denied' && global.RC.notify.getPermission() !== 'unsupported'
+              ? '<button type="button" id="btn-submitted-notify" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow inline-flex items-center justify-center gap-2"><i class="fa-solid fa-bell text-sm"></i>Notify Me When Approved</button>'
+              : '') +
             (waUrl
               ? '<a href="' + u.escapeHtml(waUrl) + '" target="_blank" rel="noopener noreferrer" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow inline-flex items-center justify-center gap-2"><i class="fa-brands fa-whatsapp text-sm"></i>Notify Admin on WhatsApp</a>'
               : '<button type="button" id="btn-submitted-help" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow inline-flex items-center justify-center gap-2"><i class="fa-solid fa-life-ring text-sm"></i>Need Help?</button>') +
             '<button type="button" id="btn-close-submitted" class="px-5 py-2.5 rounded-xl bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs font-bold">Done</button>' +
           '</div>' +
         '</div>';
+
+      const subNotifyBtn = document.getElementById('btn-submitted-notify');
+      if (subNotifyBtn && global.RC.notify) {
+        subNotifyBtn.addEventListener('click', async function () {
+          const res = await global.RC.notify.requestPermission();
+          if (res.ok) {
+            global.RC.notify.send({ title: 'Approval Alerts ON ✓', body: 'We will alert you instantly when Admin approves Order ' + txn.orderId + '!', kind: 'success', url: 'builder.html' });
+            renderPricingModal();
+          } else if (res.error) {
+            u.toast(res.error, 'warning', 4500);
+          }
+        });
+      }
 
       const subHelpBtn = document.getElementById('btn-submitted-help');
       if (subHelpBtn) {

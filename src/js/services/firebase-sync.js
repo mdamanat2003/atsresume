@@ -18,7 +18,11 @@
   let initialized = false;
   let adminUnsubs = [];
   let userUnsub = null;
+  let userPaymentsUnsub = null;
   let settingsUnsub = null;
+  let lastOwnUserSnapshot = null;
+  let ownPayMap = {};
+  let ownPayFirstLoad = true;
 
   function hasConfig() {
     return Boolean(cfg.FIREBASE_CONFIG && cfg.FIREBASE_CONFIG.apiKey && cfg.FIREBASE_CONFIG.projectId);
@@ -73,17 +77,97 @@
     }, function () {});
   }
 
+  function subscribeOwnPayments(uid) {
+    if (!db || !uid) return;
+    if (userPaymentsUnsub) { userPaymentsUnsub(); userPaymentsUnsub = null; }
+    ownPayMap = {};
+    ownPayFirstLoad = true;
+
+    userPaymentsUnsub = db.collection('payments').where('userId', '==', uid).onSnapshot(function (snap) {
+      const list = snap.docs.map(docToObj).sort(function (a, b) {
+        return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      });
+
+      if (!ownPayFirstLoad && global.RC.notify && typeof snap.docChanges === 'function') {
+        snap.docChanges().forEach(function (change) {
+          const pay = docToObj(change.doc);
+          const prevStatus = ownPayMap[pay.id];
+          if (change.type === 'modified' && prevStatus === 'pending' && pay.status === 'paid') {
+            global.RC.notify.send({
+              title: 'Payment Approved!',
+              body: (pay.planName || 'Your plan') + ' is now unlocked. Download your clean PDF!',
+              tag: 'pay-ok-' + pay.id,
+              url: 'builder.html',
+              kind: 'success'
+            });
+          } else if (change.type === 'modified' && prevStatus === 'pending' && pay.status === 'rejected') {
+            global.RC.notify.send({
+              title: 'Payment Could Not Be Verified',
+              body: 'Order ' + (pay.orderId || pay.id) + ' was rejected. Tap Help if you paid.',
+              tag: 'pay-rej-' + pay.id,
+              url: 'builder.html?modal=help',
+              kind: 'warn'
+            });
+          }
+        });
+      }
+
+      const nextMap = {};
+      list.forEach(function (p) { nextMap[p.id] = p.status; });
+      ownPayMap = nextMap;
+      ownPayFirstLoad = false;
+
+      if (global.RC.auth && !document.getElementById('admin-page-root')) {
+        global.RC.auth._setCloudCollection('payments', list);
+      }
+    }, function () {});
+  }
+
   function subscribeOwnUser(uid) {
     if (!db) return;
     if (userUnsub) { userUnsub(); userUnsub = null; }
+    lastOwnUserSnapshot = null;
+
     userUnsub = db.collection('users').doc(uid).onSnapshot(function (snap) {
       if (!snap.exists || !global.RC.auth) return;
       const usr = docToObj(snap);
+
+      // Notify user in real time if Admin granted Pro / credits (ignore initial load)
+      if (lastOwnUserSnapshot && global.RC.notify && !document.getElementById('admin-page-root')) {
+        const prev = lastOwnUserSnapshot;
+        const grewCredits = Number(usr.credits || 0) > Number(prev.credits || 0);
+        const expNow = usr.subscriptionExpiry ? new Date(usr.subscriptionExpiry).getTime() : 0;
+        const expPrev = prev.subscriptionExpiry ? new Date(prev.subscriptionExpiry).getTime() : 0;
+        const grewSub = expNow > expPrev && usr.plan !== 'free';
+        if (grewSub) {
+          global.RC.notify.send({
+            title: 'Pro Access Unlocked!',
+            body: (usr.planLabel || usr.plan) + ' is now active. Watermark removed!',
+            tag: 'plan-active-' + uid,
+            url: 'builder.html',
+            kind: 'success'
+          });
+        } else if (grewCredits && !grewSub) {
+          global.RC.notify.send({
+            title: 'PDF Credit Added!',
+            body: 'You now have ' + usr.credits + ' clean PDF credit(s).',
+            tag: 'credit-ok-' + uid,
+            url: 'builder.html',
+            kind: 'success'
+          });
+        }
+      }
+      lastOwnUserSnapshot = usr;
+
       global.RC.auth._upsertCloudUser(usr, true);
       if (global.RC.auth.isAdmin(usr) && document.getElementById('admin-page-root')) {
         subscribeAdminData();
       }
     }, function () {});
+
+    if (!document.getElementById('admin-page-root')) {
+      subscribeOwnPayments(uid);
+    }
   }
 
   function unsubscribeAdminData() {
@@ -100,16 +184,50 @@
       }
     };
 
+    let usersFirst = true;
     adminUnsubs.push(
       db.collection('users').onSnapshot(function (snap) {
+        if (!usersFirst && global.RC.notify && typeof snap.docChanges === 'function') {
+          snap.docChanges().forEach(function (change) {
+            if (change.type === 'added') {
+              const usr = docToObj(change.doc);
+              global.RC.notify.send({
+                title: 'New User Joined',
+                body: (usr.name || usr.email || 'A user') + ' (' + (usr.provider || 'email') + ')',
+                tag: 'new-user-' + usr.id,
+                url: 'admin.html',
+                kind: 'admin'
+              });
+            }
+          });
+        }
+        usersFirst = false;
         const list = snap.docs.map(docToObj);
         global.RC.auth._setCloudCollection('users', list);
         refreshAdminUi();
       }, function () {})
     );
 
+    let payFirst = true;
     adminUnsubs.push(
       db.collection('payments').onSnapshot(function (snap) {
+        if (!payFirst && global.RC.notify && typeof snap.docChanges === 'function') {
+          snap.docChanges().forEach(function (change) {
+            if (change.type === 'added') {
+              const pay = docToObj(change.doc);
+              if (pay.status === 'pending') {
+                global.RC.notify.send({
+                  title: 'New UPI Payment Pending!',
+                  body: (pay.planName || 'Plan') + ' ₹' + (pay.amount || 0) + ' • UTR: ' + (pay.utr || pay.orderId || pay.id),
+                  tag: 'new-pay-' + pay.id,
+                  url: 'admin.html',
+                  kind: 'admin'
+                });
+              }
+            }
+          });
+        }
+        payFirst = false;
         const list = snap.docs.map(docToObj).sort(function (a, b) {
           return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
         });
@@ -128,8 +246,26 @@
       }, function () {})
     );
 
+    let ticketsFirst = true;
     adminUnsubs.push(
       db.collection('tickets').onSnapshot(function (snap) {
+        if (!ticketsFirst && global.RC.notify && typeof snap.docChanges === 'function') {
+          snap.docChanges().forEach(function (change) {
+            if (change.type === 'added') {
+              const tkt = docToObj(change.doc);
+              if (tkt.status === 'open') {
+                global.RC.notify.send({
+                  title: 'New Help Ticket',
+                  body: (tkt.topic || 'Support') + ' — ' + (tkt.name || 'User'),
+                  tag: 'new-tkt-' + tkt.id,
+                  url: 'admin.html',
+                  kind: 'admin'
+                });
+              }
+            }
+          });
+        }
+        ticketsFirst = false;
         const list = snap.docs.map(docToObj).sort(function (a, b) {
           return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
         });
@@ -259,6 +395,9 @@
   async function signOut() {
     unsubscribeAdminData();
     if (userUnsub) { userUnsub(); userUnsub = null; }
+    if (userPaymentsUnsub) { userPaymentsUnsub(); userPaymentsUnsub = null; }
+    lastOwnUserSnapshot = null;
+    ownPayMap = {};
     if (fbAuth) {
       try { await fbAuth.signOut(); } catch (e) {}
     }
@@ -317,6 +456,9 @@
         if (!fbUser) {
           unsubscribeAdminData();
           if (userUnsub) { userUnsub(); userUnsub = null; }
+          if (userPaymentsUnsub) { userPaymentsUnsub(); userPaymentsUnsub = null; }
+          lastOwnUserSnapshot = null;
+          ownPayMap = {};
           if (global.RC.auth) global.RC.auth._clearSessionOnly();
           if (global.RC.admin && document.getElementById('admin-page-root')) global.RC.admin.render();
           return;

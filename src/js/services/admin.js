@@ -159,7 +159,29 @@
     }
   }
 
+  function updateNotifyHeaderBtn() {
+    const btn = document.getElementById('admin-btn-notify');
+    const icon = document.getElementById('admin-notify-icon');
+    const label = document.getElementById('admin-notify-label');
+    if (!btn || !global.RC.notify) return;
+    const perm = global.RC.notify.getPermission();
+    if (perm === 'granted') {
+      btn.className = 'h-8 px-2.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-800 text-xs font-semibold inline-flex items-center gap-1.5 transition';
+      if (icon) icon.className = 'fa-solid fa-bell text-emerald-600';
+      if (label) label.textContent = 'Alerts ON';
+    } else if (perm === 'denied') {
+      btn.className = 'h-8 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 transition';
+      if (icon) icon.className = 'fa-solid fa-bell-slash text-rose-600';
+      if (label) label.textContent = 'Blocked';
+    } else {
+      btn.className = 'h-8 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-semibold inline-flex items-center gap-1.5 transition';
+      if (icon) icon.className = 'fa-solid fa-bell text-amber-600';
+      if (label) label.textContent = 'Enable Alerts';
+    }
+  }
+
   function render() {
+    updateNotifyHeaderBtn();
     const body = getContainer();
     if (!body) return;
     if (!global.RC.auth.isAdmin()) {
@@ -450,7 +472,39 @@
         '</div>' +
       '</div>';
 
+    const notifyPerm = global.RC.notify ? global.RC.notify.getPermission() : 'unsupported';
+    const notifyBanner =
+      '<div class="rounded-xl border p-3.5 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ' +
+        (notifyPerm === 'granted' ? 'bg-emerald-50 border-emerald-300' : notifyPerm === 'denied' ? 'bg-rose-50 border-rose-300' : 'bg-amber-50 border-amber-300') + '">' +
+        '<div class="flex items-start sm:items-center gap-2.5 text-xs">' +
+          '<i class="fa-solid ' + (notifyPerm === 'granted' ? 'fa-bell text-emerald-600' : notifyPerm === 'denied' ? 'fa-bell-slash text-rose-600' : 'fa-bell text-amber-600 animate-bounce') + ' text-sm mt-0.5 sm:mt-0"></i>' +
+          '<div>' +
+            '<div class="font-bold text-emerald-950">' +
+              (notifyPerm === 'granted'
+                ? 'Real-Time Mobile &amp; Desktop Alerts ON ✓'
+                : notifyPerm === 'denied'
+                  ? 'Notifications Blocked in Browser Settings'
+                  : 'Enable Real-Time Payment, User &amp; Help Alerts') +
+            '</div>' +
+            '<div class="text-[11px] text-emerald-800">' +
+              (notifyPerm === 'granted'
+                ? 'You will get instant sound + OS alerts for new UPI payments, sign-ups &amp; Help tickets while this tab is open/minimized.'
+                : notifyPerm === 'denied'
+                  ? 'Tap the lock icon in your browser address bar to allow Notifications for instant alerts.'
+                  : 'Get instant alerts with sound &amp; vibration on mobile/desktop whenever a user logs in, pays via QR, or sends a Help ticket.') +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex items-center gap-2 shrink-0">' +
+          (notifyPerm !== 'granted' && notifyPerm !== 'denied' && notifyPerm !== 'unsupported'
+            ? '<button type="button" id="adm-enable-alerts-btn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">Allow Notifications</button>'
+            : '') +
+          '<button type="button" id="adm-test-alert-btn" class="px-3 py-1.5 rounded-lg bg-white hover:bg-green-100 border border-green-300 text-emerald-900 text-xs font-bold transition"><i class="fa-solid fa-volume-high mr-1 text-emerald-600"></i>Test Alert</button>' +
+        '</div>' +
+      '</div>';
+
     body.innerHTML =
+      notifyBanner +
       // KPI Cards
       '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">' +
         kpiCard('Total Users', totalUsers, 'fa-users', 'text-emerald-600', 'bg-emerald-100') +
@@ -563,6 +617,33 @@
   }
 
   function bindEvents(body) {
+    const enAlertBtn = document.getElementById('adm-enable-alerts-btn');
+    if (enAlertBtn && global.RC.notify) {
+      enAlertBtn.addEventListener('click', async function () {
+        const res = await global.RC.notify.requestPermission();
+        if (!res.ok && res.error) global.RC.utils.toast(res.error, 'warning', 4500);
+        else global.RC.notify.send({ title: 'Admin Alerts Enabled!', body: 'New payments, sign-ups & Help tickets will notify you live.', kind: 'success', url: 'admin.html' });
+        render();
+      });
+    }
+    const testAlertBtn = document.getElementById('adm-test-alert-btn');
+    if (testAlertBtn && global.RC.notify) {
+      testAlertBtn.addEventListener('click', async function () {
+        if (global.RC.notify.getPermission() === 'default') {
+          await global.RC.notify.requestPermission();
+          updateNotifyHeaderBtn();
+        }
+        await global.RC.notify.send({
+          title: 'Test Admin Alert',
+          body: 'Real-time notification & sound are working!',
+          tag: 'admin-test',
+          url: 'admin.html',
+          kind: 'admin'
+        });
+        render();
+      });
+    }
+
     const searchInput = document.getElementById('admin-user-search');
     if (searchInput) {
       searchInput.addEventListener('input', function (e) {
@@ -752,6 +833,24 @@
     if (!isPageMode() || pageInitialized) return;
     pageInitialized = true;
 
+    const notifyBtn = document.getElementById('admin-btn-notify');
+    if (notifyBtn && global.RC.notify) {
+      notifyBtn.addEventListener('click', async function () {
+        const perm = global.RC.notify.getPermission();
+        if (perm === 'granted') {
+          global.RC.notify.send({ title: 'Alerts Are Active ✓', body: 'You will be notified on new payments, users & tickets.', tag: 'admin-ping', url: 'admin.html', kind: 'success' });
+          return;
+        }
+        const res = await global.RC.notify.requestPermission();
+        updateNotifyHeaderBtn();
+        if (res.ok) {
+          global.RC.notify.send({ title: 'Admin Alerts Enabled!', body: 'Real-time notifications are now ON.', kind: 'success', url: 'admin.html' });
+        } else if (res.error) {
+          global.RC.utils.toast(res.error, 'warning', 4500);
+        }
+        render();
+      });
+    }
     const refreshBtn = document.getElementById('admin-btn-refresh');
     if (refreshBtn) {
       refreshBtn.addEventListener('click', async function () {
