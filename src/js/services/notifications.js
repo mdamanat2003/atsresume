@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Real-Time Browser & Mobile Notification Service
+ * AwsmResume — Real-Time Browser & Mobile Notification Service
  * ------------------------------------------------------------------
  * - Uses Service Worker `showNotification()` first (required for Android Chrome!)
  *   with automatic fallback to Desktop `new Notification()`.
@@ -112,7 +112,7 @@
 
   async function send(opts) {
     const o = opts || {};
-    const title = String(o.title || 'ResumeCraft Pro');
+    const title = String(o.title || 'AwsmResume');
     const body = String(o.body || '');
     const kind = o.kind || 'admin'; // 'admin' | 'success' | 'warn'
     const toastType = kind === 'success' ? 'success' : (kind === 'warn' ? 'warning' : 'info');

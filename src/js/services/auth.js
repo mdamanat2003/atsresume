@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Authentication, Subscription & Payment Gate
+ * AwsmResume — Authentication, Subscription & Payment Gate
  * ------------------------------------------------------------------
  * Local mode works out-of-the-box with localStorage persistence &
  * pre-seeded Admin/User accounts for immediate testing.
@@ -37,7 +37,7 @@
         watermarkEnabled: true,
         blurShieldEnabled: true,
         upiId: '',
-        payeeName: 'ResumeCraft Pro',
+        payeeName: 'AwsmResume',
         adminWhatsapp: '',
         upiQrImage: cfg.DEFAULT_UPI_QR_IMAGE || 'assets/payments/upi-qr.jpg'
       });
@@ -69,7 +69,7 @@
       watermarkEnabled: true,
       blurShieldEnabled: true,
       upiId: '',
-      payeeName: 'ResumeCraft Pro',
+      payeeName: 'AwsmResume',
       adminWhatsapp: '',
       upiQrImage: cfg.DEFAULT_UPI_QR_IMAGE || 'assets/payments/upi-qr.jpg'
     }, raw);

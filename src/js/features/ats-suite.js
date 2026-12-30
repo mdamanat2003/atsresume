@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — ATS Shortlisting & Optimization Suite (100% Client-Side)
+ * AwsmResume — ATS Shortlisting & Optimization Suite (100% Client-Side)
  * ------------------------------------------------------------------
  * 1. JD-to-Resume Keyword Matcher (Naukri / LinkedIn / Internshala)
  * 2. Raw ATS Parser View ("Bot kaise padhta hai")

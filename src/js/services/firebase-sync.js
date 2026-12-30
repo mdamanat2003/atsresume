@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Firebase Auth & Cloud Firestore Live Sync Bridge
+ * AwsmResume — Firebase Auth & Cloud Firestore Live Sync Bridge
  * ------------------------------------------------------------------
  * Uses Firebase v10 Compat CDN SDK (zero build step, works on Spark Free tier).
  * Automatically falls back to localStorage mode if SDK/config is unavailable.

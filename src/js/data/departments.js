@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — 8 All-Department Presets & Sample Data
+ * AwsmResume — 8 All-Department Presets & Sample Data
  */
 (function (global) {
   'use strict';

@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Configuration & Production Integration Stubs
+ * AwsmResume — Configuration & Production Integration Stubs
  * ------------------------------------------------------------------
  * Works 100% client-side out of the box using localStorage.
  * To enable cloud sync & live payments in production:
@@ -13,7 +13,7 @@
   global.RC = global.RC || {};
 
   global.RC.CONFIG = {
-    APP_NAME: 'ResumeCraft Pro',
+    APP_NAME: 'AwsmResume',
     VERSION: '1.0.0',
 
     // Firebase Auth + Cloud Firestore (Spark Free Plan — awsmresume-693fc)

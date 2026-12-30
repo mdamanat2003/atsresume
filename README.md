@@ -1,4 +1,4 @@
-# ResumeCraft Pro — All-Department Resume Builder SaaS
+# AwsmResume — All-Department Resume Builder SaaS
 
 A production-ready, responsive, zero-build-step Resume Builder SaaS built with **HTML5, CSS3, Tailwind CSS, FontAwesome, and modular Vanilla JavaScript**.
 

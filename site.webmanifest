@@ -1,6 +1,6 @@
 {
-  "name": "ResumeCraft Pro — All-Department ATS Resume Builder",
-  "short_name": "ResumeCraft",
+  "name": "AwsmResume — All-Department ATS Resume Builder",
+  "short_name": "AwsmResume",
   "description": "Build job-winning, text-selectable A4 resumes with clickable links, 8 Photo & ATS templates, smart PDF/DOCX auto-fill, and built-in spell check.",
   "id": "./",
   "start_url": "./index.html",

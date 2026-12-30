@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Default Mobile Language Support (Auto-Detect + Switcher)
+ * AwsmResume — Default Mobile Language Support (Auto-Detect + Switcher)
  * ------------------------------------------------------------------
  * - Auto-detects the device/browser language (navigator.languages / navigator.language)
  * - Supports instant core UI labels (English, Hindi, Bengali, Marathi, Tamil, Telugu)

@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Smart Client-Side Old-Resume Auto-Fill Parser
+ * AwsmResume — Smart Client-Side Old-Resume Auto-Fill Parser
  * ------------------------------------------------------------------
  * Supports .PDF (PDF.js), .DOCX (Mammoth.js), .TXT, and Pasted Text.
  * Implements strict ATS rules:

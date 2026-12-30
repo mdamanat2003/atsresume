@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — 8 Print-Ready A4 Templates (4 With Photo + 4 ATS No-Photo)
+ * AwsmResume — 8 Print-Ready A4 Templates (4 With Photo + 4 ATS No-Photo)
  * ---------------------------------------------------------------------------
  * Visual templates render proficiency progress bars for Languages.
  * ATS templates render clean scannable badges for Languages.

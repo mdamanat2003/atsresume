@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Shared Safe Utilities
+ * AwsmResume — Shared Safe Utilities
  */
 (function (global) {
   'use strict';

@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Main Application Controller
+ * AwsmResume — Main Application Controller
  */
 (function (global) {
   'use strict';
@@ -1731,7 +1731,7 @@
       return;
     }
 
-    const filename = u.slugifyFilename(state.resume.personal.fullName || 'ResumeCraft');
+    const filename = u.slugifyFilename(state.resume.personal.fullName || 'AwsmResume');
     const btn = document.getElementById('btn-download-pdf');
     const origHtml = btn ? btn.innerHTML : '';
     if (btn) {
@@ -1781,7 +1781,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = (state.resume.personal.fullName || 'ResumeCraft').replace(/\s+/g, '_') + '_backup.json';
+    a.download = (state.resume.personal.fullName || 'AwsmResume').replace(/\s+/g, '_') + '_backup.json';
     a.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     u.toast('JSON backup saved!', 'success');
@@ -1804,7 +1804,7 @@
           renderPreview();
           u.toast('JSON backup restored!', 'success');
         } else {
-          u.toast('Invalid ResumeCraft JSON backup file.', 'error');
+          u.toast('Invalid AwsmResume JSON backup file.', 'error');
         }
       } catch (err) {
         u.toast('Could not read JSON file.', 'error');
@@ -1855,10 +1855,10 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'ResumeCraft-Pro-Source.zip';
+    a.download = 'AwsmResume-Source.zip';
     a.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
-    u.toast('Packaged ' + fetched + ' project files into ResumeCraft-Pro-Source.zip!', 'success');
+    u.toast('Packaged ' + fetched + ' project files into AwsmResume-Source.zip!', 'success');
   }
 
   // ---------- Auth Modal ----------
@@ -2070,7 +2070,7 @@
     }
 
     const isSignup = state.authModalMode === 'signup';
-    titleEl.textContent = isSignup ? 'Create Your Account' : 'Sign in to ResumeCraft Pro';
+    titleEl.textContent = isSignup ? 'Create Your Account' : 'Sign in to AwsmResume';
     subEl.textContent = state.authModalHint || 'Sync your resumes and unlock watermark-free A4 PDF downloads.';
 
     body.innerHTML =
@@ -2110,7 +2110,7 @@
       '<div class="text-center mt-3.5 text-xs text-emerald-700">' +
         (isSignup
           ? 'Already have an account? <button type="button" id="btn-switch-auth" class="text-emerald-600 font-semibold hover:underline">Sign In</button>'
-          : 'New to ResumeCraft Pro? <button type="button" id="btn-switch-auth" class="text-emerald-600 font-semibold hover:underline">Create Account</button>') +
+          : 'New to AwsmResume? <button type="button" id="btn-switch-auth" class="text-emerald-600 font-semibold hover:underline">Create Account</button>') +
       '</div>';
 
     document.getElementById('btn-switch-auth').addEventListener('click', function () {
@@ -2276,7 +2276,7 @@
       const settings = auth.getSettings();
       const waPhone = cfg.QR_ONLY_MODE ? '' : String(settings.adminWhatsapp || '').replace(/\D/g, '');
       const waMsg =
-        'Hi Admin, I paid for ResumeCraft Pro!\n' +
+        'Hi Admin, I paid for AwsmResume!\n' +
         '• Plan: ' + txn.planName + ' (₹' + txn.amount + ')\n' +
         '• Order ID: ' + txn.orderId + '\n' +
         '• UTR / Payment ID: ' + txn.utr + '\n' +
@@ -2350,7 +2350,7 @@
       const settings = auth.getSettings();
       const upiId = (settings.upiId || '').trim();
       const qrOnly = Boolean(cfg.QR_ONLY_MODE) || !upiId;
-      const payeeName = (settings.payeeName || 'ResumeCraft Pro').trim();
+      const payeeName = (settings.payeeName || 'AwsmResume').trim();
       const upiDeepLink = (!qrOnly && upiId)
         ? ('upi://pay?pa=' + encodeURIComponent(upiId) +
           '&pn=' + encodeURIComponent(payeeName) +

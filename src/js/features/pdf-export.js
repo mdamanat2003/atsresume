@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Native Vector A4 PDF Generator (jsPDF)
+ * AwsmResume — Native Vector A4 PDF Generator (jsPDF)
  * ------------------------------------------------------------------
  * Produces TRUE text-selectable, searchable, ATS-readable A4 PDFs
  * with REAL clickable hyperlink annotations (mailto, tel, LinkedIn,
@@ -1017,7 +1017,7 @@
       title: fullName + ' - Resume',
       subject: pdfText((resume.personal || {}).jobTitle || 'Professional Resume'),
       author: fullName,
-      creator: 'ResumeCraft Pro'
+      creator: 'AwsmResume'
     });
 
     doc.save(filename || 'Resume.pdf');

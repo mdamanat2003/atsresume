@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Admin Control Dashboard
+ * AwsmResume — Admin Control Dashboard
  * Accessible strictly to users with role === 'admin'.
  */
 (function (global) {
@@ -329,7 +329,7 @@
         '<h3 class="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3 flex items-center gap-2"><i class="fa-solid fa-qrcode text-emerald-600"></i> Payment QR &amp; Privacy Settings</h3>' +
         '<form id="admin-upi-settings-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">' +
           '<div><label class="rc-label">UPI ID (Optional / Hidden)</label><input id="adm-upi-id" class="rc-input py-1.5 text-xs" value="' + u.escapeHtml(settings.upiId || '') + '" placeholder="Hidden in QR-Only Mode" /></div>' +
-          '<div><label class="rc-label">Display Name</label><input id="adm-payee-name" class="rc-input py-1.5 text-xs" value="' + u.escapeHtml(settings.payeeName || '') + '" placeholder="ResumeCraft Pro" /></div>' +
+          '<div><label class="rc-label">Display Name</label><input id="adm-payee-name" class="rc-input py-1.5 text-xs" value="' + u.escapeHtml(settings.payeeName || '') + '" placeholder="AwsmResume" /></div>' +
           '<div><label class="rc-label">WhatsApp (Optional / Hidden)</label><input id="adm-wa-num" class="rc-input py-1.5 text-xs font-mono" value="' + u.escapeHtml(settings.adminWhatsapp || '') + '" placeholder="Leave blank to hide" /></div>' +
           '<div class="flex gap-2">' +
             '<label for="adm-qr-upload" class="px-2.5 py-1.5 rounded-lg bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs font-semibold cursor-pointer whitespace-nowrap">' + (settings.upiQrImage ? 'Change QR' : 'Upload QR') + '</label>' +
@@ -706,7 +706,7 @@
         e.preventDefault();
         global.RC.auth.updateSettings({
           upiId: document.getElementById('adm-upi-id').value.trim(),
-          payeeName: document.getElementById('adm-payee-name').value.trim() || 'ResumeCraft Pro',
+          payeeName: document.getElementById('adm-payee-name').value.trim() || 'AwsmResume',
           adminWhatsapp: document.getElementById('adm-wa-num').value.replace(/\D/g, '')
         });
         global.RC.utils.toast('UPI QR & notification settings saved!', 'success');

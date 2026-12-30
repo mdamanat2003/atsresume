@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Homepage / Landing Page Controller
+ * AwsmResume — Homepage / Landing Page Controller
  * ------------------------------------------------------------------
  * Renders live filled mini A4 previews (hero + 8 template cards),
  * industry chips, synced pricing cards, and mobile nav drawer toggle.

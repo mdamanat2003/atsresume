@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Client-Side Resume Spell & Proofread Checker
+ * AwsmResume — Client-Side Resume Spell & Proofread Checker
  * ------------------------------------------------------------------
  * Scans resume prose for:
  *  1. Common resume & professional spelling mistakes (160+ mappings)

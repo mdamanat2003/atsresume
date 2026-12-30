@@ -1,5 +1,5 @@
 /**
- * ResumeCraft Pro — Multi-Layer Anti-Screenshot & Unpaid Preview Protection
+ * AwsmResume — Multi-Layer Anti-Screenshot & Unpaid Preview Protection
  * --------------------------------------------------------------------------
  * Active for free/unauthenticated users (controlled globally by Admin toggles):
  *   1. Dynamic diagonal SVG watermark across the A4 preview
@@ -19,7 +19,7 @@
   let blurActive = false;
 
   function buildWatermarkSvg(labelText) {
-    const safe = String(labelText || 'RESUMECRAFT PRO • PREVIEW ONLY')
+    const safe = String(labelText || 'AWSMRESUME • PREVIEW ONLY')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
@@ -60,7 +60,7 @@
 
     if (wmOverlay) {
       if (locked && settings.watermarkEnabled) {
-        const tag = user ? ('PREVIEW • ' + user.email.toUpperCase()) : 'RESUMECRAFT PRO • UNPAID PREVIEW';
+        const tag = user ? ('PREVIEW • ' + user.email.toUpperCase()) : 'AWSMRESUME • UNPAID PREVIEW';
         wmOverlay.style.backgroundImage = buildWatermarkSvg(tag);
         wmOverlay.classList.remove('hidden');
       } else {
@@ -137,7 +137,7 @@
         e.preventDefault();
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText('ResumeCraft Pro — Upgrade to download watermark-free PDF.');
+            navigator.clipboard.writeText('AwsmResume — Upgrade to download watermark-free PDF.');
           }
         } catch (err) {}
         triggerTemporaryShield('Screenshots are restricted on unpaid previews. Upgrade for clean PDF export.');

@@ -1,9 +1,9 @@
 /**
- * ResumeCraft Pro — Lightweight Service Worker (PWA Support)
+ * AwsmResume — Lightweight Service Worker (PWA Support)
  * Strategy: Network-First for HTML/JS/CSS (always fresh updates),
  * Cache fallback when temporarily offline.
  */
-const CACHE_NAME = 'resumecraft-pro-v4.11';
+const CACHE_NAME = 'awsmresume-v4.12';
 const PRECACHE_URLS = [
   './',
   './index.html',

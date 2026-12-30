@@ -1,4 +1,4 @@
-# ResumeCraft Pro — Architecture & Folder Structure
+# AwsmResume — Architecture & Folder Structure
 
 ```text
 ResumeCraft/
