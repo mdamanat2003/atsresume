@@ -47,7 +47,7 @@ ResumeCraft/
 ## Key Features
 
 - **Smart Multi-Page ATS Parser** (`src/js/features/parser.js`): `.PDF` (PDF.js), `.DOCX` (Mammoth.js), `.TXT` & pasted text; handles 2–3 page resumes, strips page headers/footers, detects custom ATS sections, parses categorized skills & inline metadata cleanly.
-- **Categorized ATS Skills + FlowCV-Style Section Manager**: `Frontend / Backend / Databases / Core Concepts / Tools` with Add/Remove category controls, drag-and-drop reordering, heading rename, section swap/replace, and unlimited custom sections.
+- **Categorized ATS Skills + Smart Section Manager**: `Frontend / Backend / Databases / Core Concepts / Tools` with Add/Remove category controls, drag-and-drop reordering, heading rename, section swap/replace, and unlimited custom sections.
 - **8 Print-Ready A4 Templates** (with live filled mini-previews): 4 With Photo (language progress bars) & 4 ATS No-Photo (scannable badges).
 - **Native Vector Selectable A4 PDF Export** (`src/js/features/pdf-export.js`): powered by `jsPDF` — **100% text-selectable**, ATS-scannable, and **clickable links**. Supports 1-Page Auto-Fit & Multi-Page (2–3+ pages).
 - **Built-in Spell & Proofread Checker** (`src/js/features/spellcheck.js`): 378+ common resume typos, email domain typos, repeated words, double spaces, capitalization.

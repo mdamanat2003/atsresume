@@ -7,7 +7,7 @@
  *
  * Supports:
  *  - All 8 templates (4 With Photo + 4 ATS No-Photo)
- *  - FlowCV-style dynamic sectionOrder & custom sectionTitles
+ *  - Dynamic sectionOrder & custom sectionTitles
  *  - Categorized ATS Skills ("Frontend: React, TypeScript") & Flat Skills
  *  - Language progress bars (Photo templates) & badges (ATS templates)
  *  - Uploaded Base64 profile photo or vector initials avatar

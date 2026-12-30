@@ -270,8 +270,7 @@
         '<td class="py-3 px-3 text-xs text-emerald-800 text-center">' + Number(usr.downloads || 0) + '</td>' +
         '<td class="py-3 px-3 text-right whitespace-nowrap">' +
           '<button type="button" data-admin-action="grant" data-user-id="' + u.escapeHtml(usr.id) + '" class="px-2 py-1 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border border-emerald-300 text-[10px] font-semibold mr-1 transition">Grant Pro</button>' +
-          '<button type="button" data-admin-action="revoke" data-user-id="' + u.escapeHtml(usr.id) + '" class="px-2 py-1 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 text-[10px] font-semibold mr-1 transition">Revoke</button>' +
-          '<button type="button" data-admin-action="role" data-user-id="' + u.escapeHtml(usr.id) + '" class="px-2 py-1 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-700 border border-emerald-300 text-[10px] font-semibold transition">Toggle Role</button>' +
+          '<button type="button" data-admin-action="revoke" data-user-id="' + u.escapeHtml(usr.id) + '" class="px-2 py-1 rounded-md bg-rose-100 hover:bg-rose-200 text-rose-700 border border-rose-300 text-[10px] font-semibold transition">Revoke</button>' +
         '</td>' +
       '</tr>';
     }).join('');
@@ -817,9 +816,6 @@
         } else if (action === 'revoke') {
           res = global.RC.auth.adminRevoke(userId);
           if (res.ok) global.RC.utils.toast('Revoked subscription & credits for ' + res.user.email, 'warning');
-        } else if (action === 'role') {
-          res = global.RC.auth.adminToggleRole(userId);
-          if (res.ok) global.RC.utils.toast(res.user.email + ' is now ' + res.user.role.toUpperCase(), 'info');
         }
         if (res && !res.ok) {
           global.RC.utils.toast(res.error, 'error');

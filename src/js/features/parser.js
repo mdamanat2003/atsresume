@@ -55,7 +55,229 @@
 
   // ---------- File Extraction ----------
 
-  async function extractTextFromPDF(file) {
+  function stripPdfIconNoise(str) {
+    return String(str || '')
+      .replace(/[\uE000-\uF8FF\uFE0F\u200D\uFFFD]/g, '')
+      .replace(/[\u25A0-\u27BF]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function groupItemsIntoLines(items) {
+    const linesMap = [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const str = stripPdfIconNoise(it.text);
+      if (!str) continue;
+      let line = linesMap.find(function (l) { return Math.abs(l.y - it.y) <= 3.5; });
+      if (!line) {
+        line = { y: it.y, parts: [] };
+        linesMap.push(line);
+      }
+      line.parts.push({ x: it.x, text: str });
+    }
+    linesMap.sort(function (a, b) { return b.y - a.y; });
+    return linesMap.map(function (l) {
+      l.parts.sort(function (a, b) { return a.x - b.x; });
+      return l.parts.map(function (p) { return p.text; }).join(' ').replace(/\s+/g, ' ').trim();
+    }).filter(Boolean);
+  }
+
+  function detectTwoColumnSplitX(normItems, pageWidth) {
+    if (!normItems || normItems.length < 12 || !pageWidth) return 0;
+    const minX = pageWidth * 0.24;
+    const maxX = pageWidth * 0.56;
+    const step = Math.max(4, pageWidth / 120);
+    let bestX = 0;
+    let bestScore = Infinity;
+
+    for (let x = minX; x <= maxX; x += step) {
+      let crossings = 0;
+      let leftCount = 0;
+      let rightCount = 0;
+      let nearLeft = 0;
+      let nearRight = 0;
+      for (let i = 0; i < normItems.length; i++) {
+        const it = normItems[i];
+        const end = it.x + it.w;
+        // True crossing: text item physically spans across x
+        if (it.x < x - 2 && end > x + 2) {
+          crossings++;
+        } else if (it.x + it.w * 0.5 < x) {
+          leftCount++;
+          if (end > x - 18) nearLeft++;
+        } else {
+          rightCount++;
+          if (it.x < x + 18) nearRight++;
+        }
+      }
+      // Valid 2-column sidebar layout needs real content on BOTH sides and almost zero crossings
+      if (leftCount < 5 || rightCount < 6) continue;
+      if (crossings > 1) continue;
+      const score = crossings * 100 + nearLeft * 3 + nearRight * 3;
+      if (score < bestScore) {
+        bestScore = score;
+        bestX = x;
+      }
+    }
+    return bestX;
+  }
+
+  // ---------- Lazy Client-Side OCR (Tesseract.js v5) for Scanned PDFs & Images ----------
+
+  let tesseractLoadPromise = null;
+  function loadTesseract() {
+    if (global.Tesseract && typeof global.Tesseract.recognize === 'function') {
+      return Promise.resolve(global.Tesseract);
+    }
+    if (tesseractLoadPromise) return tesseractLoadPromise;
+    tesseractLoadPromise = new Promise(function (resolve, reject) {
+      if (typeof document === 'undefined') {
+        reject(new Error('OCR requires a browser environment.'));
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      s.async = true;
+      s.onload = function () {
+        if (global.Tesseract) resolve(global.Tesseract);
+        else reject(new Error('Tesseract.js loaded but unavailable.'));
+      };
+      s.onerror = function () {
+        tesseractLoadPromise = null;
+        reject(new Error('Could not load OCR engine (check internet connection) or use Paste Resume Text.'));
+      };
+      document.head.appendChild(s);
+    });
+    return tesseractLoadPromise;
+  }
+
+  function makeSubCanvas(srcCanvas, sx, sy, sw, sh, invertColors) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw));
+    c.height = Math.max(1, Math.round(sh));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(srcCanvas, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    try {
+      const imgData = ctx.getImageData(0, 0, c.width, c.height);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        let lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        if (invertColors) lum = 255 - lum;
+        // Mild contrast stretch so OCR reads faint/colored text sharply
+        lum = lum < 145 ? Math.max(0, (lum - 20) * 0.85) : Math.min(255, lum + (255 - lum) * 0.4);
+        d[i] = d[i + 1] = d[i + 2] = lum;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    } catch (e) {}
+    return c;
+  }
+
+  function detectDarkSidebarSplitPx(canvas) {
+    try {
+      const w = canvas.width;
+      const h = canvas.height;
+      const ctx = canvas.getContext('2d');
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const colBright = new Float32Array(w);
+      const yStep = Math.max(2, Math.floor(h / 90));
+      let samples = 0;
+      for (let y = 0; y < h; y += yStep) {
+        samples++;
+        const rowOff = y * w * 4;
+        for (let x = 0; x < w; x += 2) {
+          const i = rowOff + x * 4;
+          colBright[x] += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        }
+      }
+      for (let x = 0; x < w; x += 2) colBright[x] /= Math.max(1, samples);
+
+      const minX = Math.floor(w * 0.24);
+      const maxX = Math.floor(w * 0.56);
+      let bestX = 0;
+      let bestJump = 0;
+      for (let x = minX; x < maxX; x += 4) {
+        // Compare average brightness 30px left vs 30px right of edge
+        let lSum = 0, lCnt = 0, rSum = 0, rCnt = 0;
+        for (let dx = 6; dx <= 40; dx += 4) {
+          const lx = Math.max(0, (x - dx) & ~1);
+          const rx = Math.min(w - 1, (x + dx) & ~1);
+          lSum += colBright[lx]; lCnt++;
+          rSum += colBright[rx]; rCnt++;
+        }
+        const lAvg = lSum / lCnt;
+        const rAvg = rSum / rCnt;
+        if (lAvg < 115 && rAvg > 180 && (rAvg - lAvg) > bestJump) {
+          bestJump = rAvg - lAvg;
+          bestX = x;
+        }
+      }
+      return bestX;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  async function ocrCanvasSmart(canvas, label, onProgress) {
+    const Tesseract = await loadTesseract();
+    const notify = function (msg) {
+      if (typeof onProgress === 'function') onProgress(msg);
+    };
+    const splitPx = detectDarkSidebarSplitPx(canvas);
+
+    async function runOne(c, tag) {
+      const res = await Tesseract.recognize(c, 'eng', {
+        logger: function (m) {
+          if (m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+            notify(label + (tag ? ' • ' + tag : '') + ': ' + Math.round(m.progress * 100) + '%');
+          }
+        }
+      });
+      return String((res && res.data && res.data.text) || '').trim();
+    }
+
+    if (splitPx > 0) {
+      notify(label + ' — detected dark sidebar, scanning columns cleanly...');
+      const leftCanvas = makeSubCanvas(canvas, 0, 0, splitPx, canvas.height, true);
+      const rightCanvas = makeSubCanvas(canvas, splitPx, 0, canvas.width - splitPx, canvas.height, false);
+      const leftText = await runOne(leftCanvas, 'Sidebar');
+      const rightText = await runOne(rightCanvas, 'Main');
+      return (leftText + '\n\n' + rightText).trim();
+    }
+
+    const cleanCanvas = makeSubCanvas(canvas, 0, 0, canvas.width, canvas.height, false);
+    return runOne(cleanCanvas, 'OCR');
+  }
+
+  async function extractTextFromImage(file, onProgress) {
+    const notify = function (msg) { if (typeof onProgress === 'function') onProgress(msg); };
+    notify('Loading image & OCR engine...');
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise(function (resolve, reject) {
+        const el = new Image();
+        el.onload = function () { resolve(el); };
+        el.onerror = function () { reject(new Error('Could not decode image file.')); };
+        el.src = url;
+      });
+      const maxDim = 2000;
+      const scale = Math.min(2, maxDim / Math.max(img.width, img.height, 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return await ocrCanvasSmart(canvas, 'Scanning image', onProgress);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function extractTextFromPDF(file, onProgress) {
     if (!global.pdfjsLib) {
       throw new Error('PDF.js library failed to load. Please check your internet connection or paste text manually.');
     }
@@ -63,33 +285,54 @@
     const arrayBuffer = await file.arrayBuffer();
     const pdf = await global.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
     const pages = [];
+    const maxPages = Math.min(pdf.numPages, 3);
 
-    for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+    for (let pageNum = 1; pageNum <= maxPages; pageNum++) {
       const page = await pdf.getPage(pageNum);
+      const viewport = page.getViewport ? page.getViewport({ scale: 1 }) : { width: 595 };
       const content = await page.getTextContent();
-      const items = content.items || [];
+      const rawItems = content.items || [];
 
-      // Group text items into visual lines by Y position
-      const linesMap = [];
-      for (let i = 0; i < items.length; i++) {
-        const it = items[i];
-        const str = String(it.str || '');
-        if (!str.trim()) continue;
-        const y = Math.round((it.transform && it.transform[5]) ? it.transform[5] : 0);
+      const normItems = [];
+      for (let i = 0; i < rawItems.length; i++) {
+        const it = rawItems[i];
+        const txt = stripPdfIconNoise(it.str || '');
+        if (!txt) continue;
         const x = (it.transform && it.transform[4]) ? it.transform[4] : 0;
-        let line = linesMap.find(function (l) { return Math.abs(l.y - y) <= 3; });
-        if (!line) {
-          line = { y: y, parts: [] };
-          linesMap.push(line);
-        }
-        line.parts.push({ x: x, text: str });
+        const y = Math.round((it.transform && it.transform[5]) ? it.transform[5] : 0);
+        const w = typeof it.width === 'number' && it.width > 0 ? it.width : txt.length * 4.5;
+        normItems.push({ x: x, y: y, w: w, text: txt });
       }
-      linesMap.sort(function (a, b) { return b.y - a.y; });
-      const pageLines = linesMap.map(function (l) {
-        l.parts.sort(function (a, b) { return a.x - b.x; });
-        return l.parts.map(function (p) { return p.text; }).join(' ').replace(/\s+/g, ' ').trim();
-      });
-      pages.push(pageLines.join('\n'));
+
+      const splitX = detectTwoColumnSplitX(normItems, viewport.width || 595);
+      let pageText = '';
+      if (splitX > 0) {
+        const leftItems = normItems.filter(function (it) { return it.x + it.w * 0.5 < splitX; });
+        const rightItems = normItems.filter(function (it) { return it.x + it.w * 0.5 >= splitX; });
+        const leftLines = groupItemsIntoLines(leftItems);
+        const rightLines = groupItemsIntoLines(rightItems);
+        pageText = leftLines.join('\n') + '\n\n' + rightLines.join('\n');
+      } else {
+        pageText = groupItemsIntoLines(normItems).join('\n');
+      }
+
+      // Automatic OCR fallback when PDF page is scanned / image-only (< 40 visible chars)
+      if (pageText.replace(/\s+/g, '').length < 40 && typeof document !== 'undefined' && typeof page.render === 'function') {
+        if (typeof onProgress === 'function') {
+          onProgress('Scanned PDF detected — preparing OCR (page ' + pageNum + '/' + maxPages + ')...');
+        }
+        const ocrVp = page.getViewport({ scale: 2.0 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(ocrVp.width);
+        canvas.height = Math.round(ocrVp.height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: ocrVp }).promise;
+        pageText = await ocrCanvasSmart(canvas, 'OCR page ' + pageNum + '/' + maxPages, onProgress);
+      }
+
+      if (pageText.trim()) pages.push(pageText);
     }
     return pages.join('\n\n---PAGE_BREAK---\n\n');
   }
@@ -112,10 +355,10 @@
     });
   }
 
-  async function extractTextFromFile(file) {
+  async function extractTextFromFile(file, onProgress) {
     const name = String(file.name || '').toLowerCase();
     if (name.endsWith('.pdf') || file.type === 'application/pdf') {
-      return extractTextFromPDF(file);
+      return extractTextFromPDF(file, onProgress);
     }
     if (name.endsWith('.docx') || file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
       return extractTextFromDOCX(file);
@@ -123,14 +366,17 @@
     if (name.endsWith('.txt') || file.type === 'text/plain') {
       return extractTextFromTXT(file);
     }
-    throw new Error('Unsupported file format. Please upload .PDF, .DOCX, or .TXT (or use Paste Resume Text).');
+    if (/\.(png|jpe?g|webp)$/i.test(name) || /^image\/(png|jpeg|webp)$/i.test(file.type || '')) {
+      return extractTextFromImage(file, onProgress);
+    }
+    throw new Error('Unsupported file format. Please upload .PDF, .DOCX, .TXT, or a JPG/PNG resume image.');
   }
 
   // ---------- Strict ATS Header Detection ----------
 
   function detectSectionHeader(rawLine) {
     if (!rawLine) return null;
-    const trimmed = rawLine.trim();
+    const trimmed = stripPdfIconNoise(rawLine);
     if (!trimmed) return null;
 
     // Reject bullet lines immediately
@@ -437,11 +683,18 @@
         p.fullName = line.replace(/\b[A-Z]{2,}\b/g, function (w) {
           return w.charAt(0) + w.slice(1).toLowerCase();
         });
-        // Check next line for job title
+        // Check next line (and wrapped continuation like "ELECTRICIAN &" / "TECHNICIAN") for job title
         if (i + 1 < cleanHeaderLines.length) {
           const next = cleanHeaderLines[i + 1];
           if (next && next.indexOf('@') === -1 && !/linkedin|github|\d{5,}/i.test(next) && next.length <= 68 && !/[,|].*,/.test(next)) {
-            p.jobTitle = next.replace(/^title\s*:\s*/i, '').trim();
+            let titleText = next.replace(/^title\s*:\s*/i, '').trim();
+            if (i + 2 < cleanHeaderLines.length && /(&|and|of|\/|-)\s*$/i.test(titleText)) {
+              const cont = cleanHeaderLines[i + 2];
+              if (cont && cont.indexOf('@') === -1 && !/\d{5,}/.test(cont) && cont.length <= 36) {
+                titleText += ' ' + cont.trim();
+              }
+            }
+            p.jobTitle = titleText;
           }
         }
         break;
@@ -476,6 +729,13 @@
 
     function pushCurrent() {
       if (current && (current.title || current.company || current.bullets.length)) {
+        // Smart swap when Company line appears before Job Title line (common in 3-line Gulf/international resumes)
+        const roleWordRe = /\b(electrician|technician|engineer|developer|manager|analyst|accountant|designer|nurse|teacher|officer|executive|specialist|coordinator|supervisor|assistant|intern|consultant|architect|administrator|operator|mechanic|fitter|welder|driver|sales|clerk)\b/i;
+        if (current.title && current.company && !roleWordRe.test(current.title) && roleWordRe.test(current.company)) {
+          const tmp = current.title;
+          current.title = current.company;
+          current.company = tmp;
+        }
         entries.push(current);
       }
       current = null;
@@ -492,7 +752,7 @@
         const dateParts = dateText.split(/\s*(?:[-–—]|\bto\b)\s*/i);
         const startDate = (dateParts[0] || '').trim();
         const endDate = (dateParts[1] || '').trim();
-        const remainder = line.replace(dateMatch[0], '').replace(/[|•,–—\-]+$/g, '').replace(/^[|•,–—\-]+/g, '').trim();
+        const remainder = line.replace(dateMatch[0], '').replace(/^[|•,–—\-\s]+|[|•,–—\-\s]+$/g, '').trim();
 
         // If current exists and has no date yet and remainder is empty, attach date to current
         if (current && !current.startDate && !remainder) {
@@ -512,10 +772,16 @@
         }
 
         if (remainder) {
-          const split = remainder.split(/\s*(?:\||–|—|\bat\b|,)\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
-          if (!current.title) current.title = split[0] || '';
-          if (!current.company && split[1]) current.company = split[1];
-          if (!current.location && split[2]) current.location = split[2];
+          // If title AND company are already filled (3-line format: Company / Role / Date | City, Country),
+          // treat the entire remainder cleanly as the location!
+          if (current.title && current.company && !current.location) {
+            current.location = remainder;
+          } else {
+            const split = remainder.split(/\s*(?:\||–|—|\bat\b|,)\s*/i).map(function (s) { return s.trim(); }).filter(Boolean);
+            if (!current.title) current.title = split[0] || '';
+            if (!current.company && split[1]) current.company = split[1];
+            if (!current.location && split[2]) current.location = split[2];
+          }
         }
         return;
       }
@@ -575,7 +841,7 @@
     const u = global.RC.utils;
     const entries = [];
     let current = null;
-    const degreeRe = /\b(b\.?\s?tech|b\.?\s?e\.?|b\.?\s?sc|b\.?\s?com|b\.?\s?a\.?|bba|bca|m\.?\s?tech|m\.?\s?e\.?|m\.?\s?sc|m\.?\s?com|m\.?\s?a\.?|mba|mca|ph\.?\s?d|bachelor|master|diploma|chartered accountant|hsc|ssc|class\s+xii|class\s+x|12th|10th|higher\s+secondary)\b/i;
+    const degreeRe = /\b(b\.?\s?tech|b\.?\s?e\.?|b\.?\s?sc|b\.?\s?com|b\.?\s?a\.?|bba|bca|m\.?\s?tech|m\.?\s?e\.?|m\.?\s?sc|m\.?\s?com|m\.?\s?a\.?|mba|mca|ph\.?\s?d|bachelor|master|diploma|polytechnic|vocational|iti|i\.?\s?t\.?\s?i\.?|matric(?:ulation)?|high\s+school|secondary\s+school|chartered accountant|hsc|ssc|class\s+xii|class\s+x|12th|10th|higher\s+secondary|o[- ]?level|a[- ]?level|nvq)\b/i;
 
     function pushCurrent() {
       if (current && (current.degree || current.institution)) entries.push(current);

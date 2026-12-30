@@ -1035,12 +1035,222 @@
     }
   ];
 
+  const SAMPLE_3PAGE = {
+    department: 'it',
+    personal: {
+      fullName: 'Vikramaditya Nair',
+      jobTitle: 'Principal Software Architect & Engineering Leader',
+      email: 'vikram.nair@example.com',
+      phone: '+91 98450 22319',
+      location: 'Bengaluru, India',
+      linkedin: 'linkedin.com/in/vikramnair-arch',
+      github: 'github.com/vikramnair-dev',
+      portfolio: 'vikramnair.dev',
+      photo: '',
+      photoVisible: true,
+      photoShape: 'circle'
+    },
+    summary: 'Principal Software Architect with 12+ years designing cloud-native SaaS platforms, distributed payment pipelines, and high-availability APIs serving 18M+ monthly active users. Led cross-functional engineering teams of 30+ developers across Bengaluru and remote hubs, cutting infrastructure costs by 42% while maintaining 99.99% uptime.',
+    skillMode: 'grouped',
+    skillGroups: [
+      { id: 'sg3_1', category: 'Frontend', items: ['React', 'Next.js', 'TypeScript', 'Redux Toolkit', 'Tailwind CSS', 'WebSockets', 'HTML5', 'CSS3'] },
+      { id: 'sg3_2', category: 'Backend & APIs', items: ['Node.js', 'Express.js', 'Python', 'FastAPI', 'Go', 'Java', 'Spring Boot', 'GraphQL', 'REST APIs', 'gRPC'] },
+      { id: 'sg3_3', category: 'Databases & Caching', items: ['PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'Elasticsearch', 'ClickHouse', 'DynamoDB', 'Prisma'] },
+      { id: 'sg3_4', category: 'Cloud & DevOps', items: ['AWS (EKS, Lambda, S3, RDS)', 'Google Cloud', 'Docker', 'Kubernetes', 'Terraform', 'GitHub Actions', 'CI/CD', 'Nginx'] },
+      { id: 'sg3_5', category: 'Architecture & Security', items: ['Microservices', 'Event-Driven Systems', 'Apache Kafka', 'RabbitMQ', 'OAuth 2.0', 'JWT', 'System Design', 'SOC 2 Compliance'] },
+      { id: 'sg3_6', category: 'Observability & Leadership', items: ['Prometheus', 'Grafana', 'OpenTelemetry', 'Datadog', 'Agile / Scrum', 'Technical Mentoring', 'RFC Reviews', 'FinOps'] }
+    ],
+    skills: [
+      'React', 'Next.js', 'TypeScript', 'Node.js', 'Python', 'Go', 'Java', 'PostgreSQL', 'MongoDB', 'Redis',
+      'Elasticsearch', 'Apache Kafka', 'AWS', 'Google Cloud', 'Docker', 'Kubernetes', 'Terraform', 'CI/CD',
+      'GraphQL', 'REST APIs', 'Microservices', 'System Design', 'OAuth 2.0', 'Prometheus', 'Grafana', 'Agile'
+    ],
+    experience: [
+      {
+        id: 'exp3_1',
+        title: 'Principal Software Architect',
+        company: 'FinPulse Cloud Technologies',
+        location: 'Bengaluru, India',
+        startDate: 'Jan 2022',
+        endDate: 'Present',
+        bullets: [
+          'Architected a multi-region payment orchestration platform handling 4,500+ transactions per second with 99.99% uptime and zero data loss during regional failover drills.',
+          'Directed 4 product engineering squads (32 engineers) across India and Singapore, establishing architecture RFC governance, automated canary rollouts, and SRE error budgets.',
+          'Led AWS EKS migration to spot-instance auto-scaling and Graviton processors, reducing annual cloud spend by $1.4M (42%) while cutting p95 API latency from 420ms to 118ms.',
+          'Designed an idempotent webhook delivery engine backed by Apache Kafka and PostgreSQL, processing 28M+ daily merchant callbacks with sub-second retries.',
+          'Championed SOC 2 Type II security readiness, integrating centralized secrets management, automated SAST pipelines, and zero-trust service mesh authentication.'
+        ]
+      },
+      {
+        id: 'exp3_2',
+        title: 'Staff Software Engineer',
+        company: 'BharatCommerce Labs',
+        location: 'Bengaluru, India',
+        startDate: 'May 2019',
+        endDate: 'Dec 2021',
+        bullets: [
+          'Spearheaded decomposition of a monolithic checkout service into 9 resilient Node.js and Go microservices supporting 6M+ peak festival-season orders per day.',
+          'Built a real-time inventory reservation engine using Redis Lua scripts and optimistic locking, eliminating 98% of overselling incidents during flash sales.',
+          'Reduced CI/CD deployment lead time from 48 minutes to 7 minutes by redesigning Docker layer caching, parallel Jest suites, and GitHub Actions workflows.',
+          'Mentored 12 senior engineers through weekly system-design clinics, resulting in 5 internal promotions within 18 months.'
+        ]
+      },
+      {
+        id: 'exp3_3',
+        title: 'Senior Full-Stack Engineer',
+        company: 'MetricFlow Analytics',
+        location: 'Hyderabad, India',
+        startDate: 'Jul 2016',
+        endDate: 'Apr 2019',
+        bullets: [
+          'Engineered interactive React and TypeScript BI dashboards visualizing 200M+ daily clickstream events with sub-2-second filter response times using ClickHouse.',
+          'Designed role-based access control (RBAC) and single sign-on (SAML 2.0 / OAuth 2.0) for 450+ enterprise customer workspaces.',
+          'Improved frontend Lighthouse performance score from 58 to 94 via code splitting, route prefetching, and memoized virtualized tables.',
+          'Automated nightly ETL validation jobs in Python, catching schema drift early and reducing customer-reported data issues by 76%.'
+        ]
+      },
+      {
+        id: 'exp3_4',
+        title: 'Software Engineer',
+        company: 'Zenith Digital Systems',
+        location: 'Pune, India',
+        startDate: 'Aug 2014',
+        endDate: 'Jun 2016',
+        bullets: [
+          'Developed RESTful banking APIs in Java Spring Boot and PostgreSQL serving 1.2M+ retail mobile app users with strict audit logging.',
+          'Implemented automated unit and integration test suites using JUnit and Mockito, lifting code coverage from 41% to 84%.',
+          'Partnered with QA and DevOps teams to standardize Linux container builds and zero-downtime blue-green production releases.'
+        ]
+      },
+      {
+        id: 'exp3_5',
+        title: 'Associate Software Developer',
+        company: 'InfoBridge Solutions',
+        location: 'Kochi, India',
+        startDate: 'Jun 2012',
+        endDate: 'Jul 2014',
+        bullets: [
+          'Built responsive internal HR and payroll web portals using JavaScript, HTML5, CSS3, and MySQL for 2,400+ enterprise employees.',
+          'Optimized complex SQL reporting queries by adding composite indexes, cutting monthly payroll export runtime from 25 minutes to under 90 seconds.',
+          'Collaborated with business analysts to translate requirements into sprint deliverables across 18 consecutive on-time releases.'
+        ]
+      }
+    ],
+    projects: [
+      {
+        id: 'prj3_1',
+        title: 'PulseMesh — Open-Source Distributed Tracing Toolkit',
+        techStack: 'Go, OpenTelemetry, ClickHouse, React',
+        link: 'github.com/vikramnair-dev/pulsemesh',
+        dateRange: '2023 – Present',
+        description: 'Lightweight self-hosted observability toolkit with 3,800+ GitHub stars, adopted by 40+ startups to trace microservice latency and reduce Datadog billing by 60%.'
+      },
+      {
+        id: 'prj3_2',
+        title: 'PayGuard — Real-Time Fraud Scoring Engine',
+        techStack: 'Python, FastAPI, Redis, Apache Kafka',
+        link: 'github.com/vikramnair-dev/payguard',
+        dateRange: '2021 – 2022',
+        description: 'Streaming anomaly-detection service evaluating payment signals in under 15ms p99, flagging suspicious velocity patterns and cutting chargebacks by 31%.'
+      },
+      {
+        id: 'prj3_3',
+        title: 'SchemaDiff CLI — Automated PostgreSQL Migration Safety Tool',
+        techStack: 'TypeScript, Node.js, PostgreSQL',
+        link: 'github.com/vikramnair-dev/schemadiff',
+        dateRange: '2020',
+        description: 'CI plugin that detects table-locking SQL migrations before merge, preventing production downtime across 120+ repositories with 22,000+ monthly npm downloads.'
+      },
+      {
+        id: 'prj3_4',
+        title: 'CloudCost Lens — Multi-Account AWS FinOps Dashboard',
+        techStack: 'Next.js, AWS SDK, Tailwind CSS',
+        link: 'vikramnair.dev/cloudcost',
+        dateRange: '2019',
+        description: 'Automated idle-resource detector highlighting unused EBS volumes, unattached IPs, and oversized RDS instances, uncovering 28% average savings in audits.'
+      }
+    ],
+    education: [
+      {
+        id: 'edu3_1',
+        degree: 'M.Tech in Computer Science & Distributed Systems',
+        institution: 'Indian Institute of Technology (IIT) Madras',
+        location: 'Chennai, India',
+        dateRange: '2010 – 2012',
+        grade: 'CGPA: 9.1 / 10'
+      },
+      {
+        id: 'edu3_2',
+        degree: 'B.Tech in Computer Science & Engineering',
+        institution: 'National Institute of Technology (NIT) Calicut',
+        location: 'Kozhikode, India',
+        dateRange: '2006 – 2010',
+        grade: 'CGPA: 8.8 / 10 (First Class with Distinction)'
+      }
+    ],
+    certifications: [
+      { id: 'cert3_1', name: 'AWS Certified Solutions Architect – Professional', issuer: 'Amazon Web Services', year: '2025', credential: 'AWS-SAP-88421', note: 'Valid through 2028' },
+      { id: 'cert3_2', name: 'Certified Kubernetes Administrator (CKA)', issuer: 'Cloud Native Computing Foundation', year: '2024', credential: 'LF-CKA-55109', note: 'Production cluster security & operations' },
+      { id: 'cert3_3', name: 'Google Cloud Professional Cloud Architect', issuer: 'Google Cloud', year: '2023', credential: 'GCP-PCA-99214', note: 'Multi-cloud hybrid networking' },
+      { id: 'cert3_4', name: 'HashiCorp Certified: Terraform Associate', issuer: 'HashiCorp', year: '2022', credential: 'HCP-TF-33018', note: 'Infrastructure as Code automation' },
+      { id: 'cert3_5', name: 'Certified Information Systems Security Professional (CISSP)', issuer: 'ISC2', year: '2021', credential: 'ISC2-77412', note: 'Enterprise application security' }
+    ],
+    languages: [
+      { id: 'lang3_1', name: 'English', level: 'Fluent' },
+      { id: 'lang3_2', name: 'Malayalam', level: 'Native' },
+      { id: 'lang3_3', name: 'Hindi', level: 'Professional' }
+    ],
+    customSections: [
+      {
+        id: 'cs3_pub',
+        title: 'Publications & Technical Articles',
+        visible: true,
+        items: [
+          'Designing Zero-Downtime Payment Ledgers at Scale — IEEE Cloud Engineering Symposium (2024).',
+          'Practical Backpressure Patterns for Kafka & Node.js Microservices — Engineering Journal, 85K+ reads (2023).',
+          'Cutting Kubernetes Egress & Compute Bills Without Losing Reliability — Medium Technical Digest (2022).'
+        ]
+      },
+      {
+        id: 'cs3_awd',
+        title: 'Awards & Recognition',
+        visible: true,
+        items: [
+          'Engineering Excellence Award — FinPulse Cloud Technologies (2024) for leading $1.4M cloud optimization.',
+          'Top 100 Open-Source Maintainers in India — DevIndia Community Spotlight (2023).',
+          'Innovator of the Year — BharatCommerce Labs (2021) for peak festival flash-sale architecture.'
+        ]
+      },
+      {
+        id: 'cs3_pat',
+        title: 'Patents & Open Source',
+        visible: true,
+        items: [
+          'Co-Inventor (Pending): Adaptive Idempotent Retry Routing Across Multi-Region Payment Gateways (IN-2024-04118).',
+          'Core Contributor to OpenTelemetry JS Instrumentation and Redis Connection Pool diagnostics.'
+        ]
+      },
+      {
+        id: 'cs3_spk',
+        title: 'Conferences & Speaking',
+        visible: true,
+        items: [
+          'Keynote Speaker, CloudScale India Summit (2025): "Resilient Event-Driven Payments Under 5K TPS".',
+          'Workshop Instructor, GopherCon & JSConf India (2023–2024): Hands-on Distributed Tracing with OpenTelemetry.',
+          'Guest Lecturer, IIT Madras Alumni Tech Forum (2022–Present): Annual System Design Masterclass for 300+ students.'
+        ]
+      }
+    ],
+    sectionOrder: ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'languages', 'cs3_pub', 'cs3_awd', 'cs3_pat', 'cs3_spk']
+  };
+
   function getDepartment(id) {
     return DEPARTMENTS.find(function (d) { return d.id === id; }) || DEPARTMENTS[0];
   }
 
   global.RC.departments = {
     LIST: DEPARTMENTS,
+    SAMPLE_3PAGE: SAMPLE_3PAGE,
     getById: getDepartment,
     emptyResume: emptyResume
   };

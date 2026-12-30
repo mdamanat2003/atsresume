@@ -39,6 +39,8 @@
     DEFAULT_UPI_QR_IMAGE: 'assets/payments/upi-qr.jpg',
     QR_ONLY_MODE: true,
     HIDE_SUPPORT_EMAIL: true,
+    CUSTOM_RESUME_TELEGRAM_URL: 'https://t.me/awsm34',
+    CUSTOM_RESUME_TELEGRAM_HANDLE: '@awsm34',
 
     // Storage keys
     STORAGE_KEYS: {
@@ -104,7 +106,7 @@
           'Unlimited A4 PDF Downloads (30 Days)',
           'Zero Watermark & No Blur Shield',
           'All 8 Photo & ATS Templates',
-          'FlowCV-Style Section Reorder & Replace',
+          'Smart Section Reorder & Replace',
           'Smart Auto-Fill Parser & JSON Backup'
         ]
       },

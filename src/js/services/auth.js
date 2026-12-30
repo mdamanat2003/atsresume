@@ -22,179 +22,25 @@
   }
 
   function seedInitialData() {
-    // When Firebase Cloud mode is configured, never inject fake demo accounts/payments/tokens
-    if (isCloudEnabled()) {
-      if (!u.safeStorageGet(cfg.STORAGE_KEYS.USERS, null)) u.safeStorageSet(cfg.STORAGE_KEYS.USERS, []);
-      if (!u.safeStorageGet(cfg.STORAGE_KEYS.PAYMENTS, null)) u.safeStorageSet(cfg.STORAGE_KEYS.PAYMENTS, []);
-      if (!u.safeStorageGet(cfg.STORAGE_KEYS.TOKENS, null)) u.safeStorageSet(cfg.STORAGE_KEYS.TOKENS, []);
-      if (!u.safeStorageGet(cfg.STORAGE_KEYS.SETTINGS, null)) {
-        u.safeStorageSet(cfg.STORAGE_KEYS.SETTINGS, {
-          watermarkEnabled: true,
-          blurShieldEnabled: true,
-          upiId: '',
-          payeeName: 'ResumeCraft Pro',
-          adminWhatsapp: '',
-          upiQrImage: cfg.DEFAULT_UPI_QR_IMAGE || 'assets/payments/upi-qr.jpg'
-        });
-      }
-      return;
+    // Initialize clean storage with zero hardcoded demo/admin credentials
+    if (!u.safeStorageGet(cfg.STORAGE_KEYS.USERS, null)) {
+      u.safeStorageSet(cfg.STORAGE_KEYS.USERS, []);
     }
-
-    let users = u.safeStorageGet(cfg.STORAGE_KEYS.USERS, null);
-    if (!users || !Array.isArray(users) || !users.length) {
-      const now = Date.now();
-      const day = 86400000;
-      users = [
-        {
-          id: 'usr_admin_1',
-          name: 'Admin Director',
-          email: 'admin@resumecraft.pro',
-          passwordHash: u.demoHash('Admin@123'),
-          provider: 'email',
-          role: 'admin',
-          plan: 'yearly',
-          planLabel: 'Admin Unlimited',
-          credits: 999,
-          subscriptionExpiry: new Date(now + 3650 * day).toISOString(),
-          downloads: 18,
-          createdAt: new Date(now - 90 * day).toISOString()
-        },
-        {
-          id: 'usr_demo_1',
-          name: 'Kavya Menon',
-          email: 'kavya.menon@example.com',
-          passwordHash: u.demoHash('Demo@123'),
-          provider: 'google',
-          role: 'user',
-          plan: 'monthly',
-          planLabel: 'Pro Monthly',
-          credits: 0,
-          subscriptionExpiry: new Date(now + 22 * day).toISOString(),
-          downloads: 6,
-          createdAt: new Date(now - 14 * day).toISOString()
-        },
-        {
-          id: 'usr_demo_2',
-          name: 'Arjun Patel',
-          email: 'arjun.patel@example.com',
-          passwordHash: u.demoHash('Demo@123'),
-          provider: 'email',
-          role: 'user',
-          plan: 'yearly',
-          planLabel: 'Pro Yearly',
-          credits: 0,
-          subscriptionExpiry: new Date(now + 310 * day).toISOString(),
-          downloads: 12,
-          createdAt: new Date(now - 55 * day).toISOString()
-        },
-        {
-          id: 'usr_demo_3',
-          name: 'Neha Verma',
-          email: 'neha.verma@example.com',
-          passwordHash: u.demoHash('Demo@123'),
-          provider: 'google',
-          role: 'user',
-          plan: 'free',
-          planLabel: 'Free',
-          credits: 0,
-          subscriptionExpiry: null,
-          downloads: 0,
-          createdAt: new Date(now - 5 * day).toISOString()
-        },
-        {
-          id: 'usr_demo_4',
-          name: 'Ritesh Kumar',
-          email: 'ritesh.k@example.com',
-          passwordHash: u.demoHash('Demo@123'),
-          provider: 'email',
-          role: 'user',
-          plan: 'single',
-          planLabel: 'Single Pass',
-          credits: 1,
-          subscriptionExpiry: null,
-          downloads: 1,
-          createdAt: new Date(now - 2 * day).toISOString()
-        }
-      ];
-      u.safeStorageSet(cfg.STORAGE_KEYS.USERS, users);
+    if (!u.safeStorageGet(cfg.STORAGE_KEYS.PAYMENTS, null)) {
+      u.safeStorageSet(cfg.STORAGE_KEYS.PAYMENTS, []);
     }
-
-    let payments = u.safeStorageGet(cfg.STORAGE_KEYS.PAYMENTS, null);
-    if (!payments || !Array.isArray(payments)) {
-      const now = Date.now();
-      const day = 86400000;
-      payments = [
-        {
-          id: 'TXN_RC_908142',
-          userId: 'usr_demo_4',
-          userEmail: 'ritesh.k@example.com',
-          planId: 'single',
-          planName: 'Single Resume Pass',
-          method: 'UPI (GPay)',
-          amount: 19,
-          status: 'paid',
-          createdAt: new Date(now - 2 * day).toISOString()
-        },
-        {
-          id: 'TXN_RC_907881',
-          userId: 'usr_demo_1',
-          userEmail: 'kavya.menon@example.com',
-          planId: 'monthly',
-          planName: '1 Month Unlimited',
-          method: 'UPI (PhonePe)',
-          amount: 99,
-          status: 'paid',
-          createdAt: new Date(now - 8 * day).toISOString()
-        },
-        {
-          id: 'TXN_RC_904215',
-          userId: 'usr_demo_2',
-          userEmail: 'arjun.patel@example.com',
-          planId: 'yearly',
-          planName: '1 Year Unlimited',
-          method: 'Card (•••• 4242)',
-          amount: 399,
-          status: 'paid',
-          createdAt: new Date(now - 55 * day).toISOString()
-        }
-      ];
-      u.safeStorageSet(cfg.STORAGE_KEYS.PAYMENTS, payments);
+    if (!u.safeStorageGet(cfg.STORAGE_KEYS.TOKENS, null)) {
+      u.safeStorageSet(cfg.STORAGE_KEYS.TOKENS, []);
     }
-
-    let settings = u.safeStorageGet(cfg.STORAGE_KEYS.SETTINGS, null);
-    if (!settings) {
-      settings = {
+    if (!u.safeStorageGet(cfg.STORAGE_KEYS.SETTINGS, null)) {
+      u.safeStorageSet(cfg.STORAGE_KEYS.SETTINGS, {
         watermarkEnabled: true,
         blurShieldEnabled: true,
         upiId: '',
         payeeName: 'ResumeCraft Pro',
         adminWhatsapp: '',
         upiQrImage: cfg.DEFAULT_UPI_QR_IMAGE || 'assets/payments/upi-qr.jpg'
-      };
-      u.safeStorageSet(cfg.STORAGE_KEYS.SETTINGS, settings);
-    }
-
-    let tokens = u.safeStorageGet(cfg.STORAGE_KEYS.TOKENS, null);
-    if (!tokens || !Array.isArray(tokens)) {
-      const now = Date.now();
-      tokens = [
-        {
-          id: 'tok_seed_1',
-          code: 'WELCOME-1PDF',
-          label: 'Welcome Free Resume (1 PDF)',
-          planType: 'single',
-          creditsGranted: 1,
-          durationDays: 0,
-          expiresAt: new Date(now + 30 * 86400000).toISOString(),
-          maxUses: 25,
-          usedCount: 0,
-          usedBy: [],
-          active: true,
-          createdBy: 'admin@resumecraft.pro',
-          createdAt: new Date(now).toISOString()
-        }
-      ];
-      u.safeStorageSet(cfg.STORAGE_KEYS.TOKENS, tokens);
+      });
     }
   }
 

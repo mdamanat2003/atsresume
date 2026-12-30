@@ -11,6 +11,7 @@
   const depts = global.RC.departments;
   const tpls = global.RC.templates;
   const spell = global.RC.spellcheck;
+  const ats = global.RC.atsSuite;
   const parser = global.RC.parser;
   const auth = global.RC.auth;
   const sec = global.RC.security;
@@ -33,7 +34,6 @@
     missingHighlight: null, // { fields: Set, sections: Set, report: obj }
     authModalMode: 'signin', // signin | signup | google
     authModalHint: '',
-    authModalHint: '',
     pendingTokenCode: '',
     checkoutPlanId: null,
     checkoutOrderId: '',
@@ -41,7 +41,11 @@
     paymentMethod: 'upi', // upi | card
     collapsedSections: {},
     importMode: 'replace', // replace | merge
-    mobileView: 'editor' // editor | preview
+    mobileView: 'editor', // editor | preview
+    rawAtsView: false,
+    atsSuiteTab: 'checklist', // checklist | jd | bullets | bot
+    atsJdText: '',
+    atsTemplateRole: 'IT / Software'
   };
 
   function loadInitialState() {
@@ -115,14 +119,14 @@
     if (onePageBtn && onePageTxt && fitResult) {
       if (!fitOn) {
         onePageTxt.textContent = fitResult.pages > 1 ? (fitResult.pages + ' Pages (A4)') : 'Multi-Page (1p)';
-        onePageBtn.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition shrink-0';
+        onePageBtn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition shrink-0';
       } else if (fitResult.fitted) {
         const pct = Math.round(fitResult.scale * 100);
         onePageTxt.textContent = pct < 99 ? ('1-Page ✓ ' + pct + '%') : '1-Page ✓';
-        onePageBtn.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition shrink-0';
+        onePageBtn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition shrink-0';
       } else {
         onePageTxt.textContent = fitResult.pages + ' Pages (Switch?)';
-        onePageBtn.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 transition shrink-0';
+        onePageBtn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 transition shrink-0';
       }
     }
 
@@ -130,6 +134,8 @@
     sec.apply();
     applyZoom();
     updateSpellBadge();
+    updateAtsBadge();
+    if (state.rawAtsView) renderRawAtsPane();
   }
 
   const debouncedPreview = u.debounce(renderPreview, 60);
@@ -207,7 +213,15 @@
           '</div>' +
           (allDone
             ? '<div class="text-[11px] text-emerald-700 mt-0.5">All core sections &amp; personal fields look complete! Review and export.</div>'
-            : '<div class="flex flex-wrap items-center gap-1.5 mt-1.5">' + chips + (report.missingFields.length ? '<span class="text-[10px] text-amber-700 ml-1">Amber fields need review</span>' : '') + '</div>'
+            : '<div class="flex flex-wrap items-center gap-1.5 mt-1.5">' + chips + (report.missingFields.length ? '<span class="text-[10px] text-amber-700 ml-1">Amber fields need review</span>' : '') + '</div>' +
+              '<div class="text-[11px] text-amber-800 mt-1.5 flex items-start gap-1.5 leading-snug">' +
+                '<i class="fa-solid fa-file-word text-sky-600 mt-0.5 shrink-0"></i>' +
+                '<span><strong>Tip:</strong> For better auto-fill accuracy, convert your PDF resume to <strong>Word (.DOCX)</strong> and upload it again.</span>' +
+              '</div>' +
+              '<div class="text-[11px] text-sky-800 mt-1 flex items-center gap-1.5 leading-snug">' +
+                '<i class="fa-brands fa-telegram text-sky-500 shrink-0"></i>' +
+                '<span>Need a custom resume? Contact us on <a href="' + u.escapeHtml(cfg.CUSTOM_RESUME_TELEGRAM_URL || 'https://t.me/awsm34') + '" target="_blank" rel="noopener noreferrer" class="font-bold underline hover:text-sky-950">Telegram (' + u.escapeHtml(cfg.CUSTOM_RESUME_TELEGRAM_HANDLE || '@awsm34') + ')</a>.</span>' +
+              '</div>'
           ) +
         '</div>' +
         '<button type="button" id="btn-dismiss-autofill-banner" class="text-emerald-700 hover:text-emerald-950 text-xs px-1" title="Dismiss"><i class="fa-solid fa-xmark"></i></button>' +
@@ -367,7 +381,7 @@
             return '<option value="' + u.escapeHtml(d.id) + '"' + (d.id === dept.id ? ' selected' : '') + '>' + u.escapeHtml(d.name) + '</option>';
           }).join('') +
         '</select>' +
-        '<p class="text-[10px] text-emerald-700 mt-1.5">Updates headings, placeholders &amp; skill chips. Use <strong>Arrange / Replace</strong> to reorder or swap sections like FlowCV.</p>' +
+        '<p class="text-[10px] text-emerald-700 mt-1.5">Updates headings, placeholders &amp; skill chips. Use <strong>Arrange / Replace</strong> to reorder or swap sections anytime.</p>' +
       '</div>';
 
     // Personal Details Card
@@ -1107,16 +1121,17 @@
             '<button type="button" data-import-mode="replace" class="px-2.5 py-1 rounded-md font-semibold transition ' + (state.importMode !== 'merge' ? 'bg-emerald-600 text-white shadow-sm' : 'text-emerald-800 hover:bg-green-100') + '">Replace All</button>' +
             '<button type="button" data-import-mode="merge" class="px-2.5 py-1 rounded-md font-semibold transition ' + (state.importMode === 'merge' ? 'bg-emerald-600 text-white shadow-sm' : 'text-emerald-800 hover:bg-green-100') + '">Replace Only Detected Sections</button>' +
           '</div>' +
-          '<input id="input-resume-file" type="file" accept=".pdf,.docx,.txt,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" />' +
+          '<input id="input-resume-file" type="file" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp,application/pdf,text/plain,image/png,image/jpeg,image/webp,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" />' +
         '</div>' +
 
         '<div id="parser-progress" class="hidden bg-emerald-50 border border-emerald-300 rounded-xl p-3.5 text-xs text-emerald-800 flex items-center gap-2.5">' +
-          '<i class="fa-solid fa-spinner fa-spin"></i><span>Extracting &amp; parsing resume with strict ATS rules...</span>' +
+          '<i class="fa-solid fa-spinner fa-spin"></i><span id="parser-progress-text">Extracting &amp; parsing resume with strict ATS rules...</span>' +
         '</div>' +
 
         '<div class="bg-white border border-green-200 rounded-xl p-4">' +
           '<h4 class="text-xs font-bold text-emerald-900 mb-2.5 flex items-center gap-2"><i class="fa-solid fa-shield-check text-emerald-600"></i>Strict ATS Parsing Rules Built-In</h4>' +
           '<ul class="space-y-2 text-[11px] text-emerald-700">' +
+            '<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i><span><strong class="text-emerald-900">Scanned PDF &amp; Image OCR:</strong> Automatically runs browser OCR on scanned PDFs &amp; JPG/PNG photos (including dark-sidebar inversion).</span></li>' +
             '<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i><span><strong class="text-emerald-900">Zero False Headers:</strong> Wrapped lowercase words (like <code>languages.</code> inside a project bullet) never break sections.</span></li>' +
             '<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i><span><strong class="text-emerald-900">Parenthesis-Aware Inline Fields:</strong> Cleanly extracts <code>English (Fluent - Voice, Chat &amp; Email)</code> &amp; <code>Cert Name (Issuer, 2026)</code> inside <em>ADDITIONAL INFORMATION</em>.</span></li>' +
             '<li class="flex gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i><span><strong class="text-emerald-900">Spoken Language Validator:</strong> Filters out programming languages, shift availability, and personal notes.</span></li>' +
@@ -1220,16 +1235,20 @@
 
   async function handleFileUpload(file) {
     const progress = document.getElementById('parser-progress');
+    const progText = document.getElementById('parser-progress-text');
     if (progress) progress.classList.remove('hidden');
+    if (progText) progText.textContent = 'Extracting & parsing resume with strict ATS rules...';
     try {
-      const text = await parser.extractTextFromFile(file);
+      const text = await parser.extractTextFromFile(file, function (msg) {
+        if (progText && msg) progText.textContent = msg;
+      });
       if (!text || !text.trim()) {
-        u.toast('No selectable text found (might be a scanned image PDF). Try Paste Resume Text.', 'warning', 4500);
+        u.toast('Could not extract text from this file. Try uploading a sharper scan or use Paste Resume Text.', 'warning', 4500);
         return;
       }
       applyParsedText(text, file.name);
     } catch (err) {
-      u.toast(err.message || 'Could not parse file.', 'error', 4000);
+      u.toast(err.message || 'Could not parse file.', 'error', 4500);
     } finally {
       if (progress) progress.classList.add('hidden');
     }
@@ -1676,6 +1695,26 @@
     u.toast('Loaded sample resume for ' + dept.shortName, 'success');
   }
 
+  function loadThreePageSample() {
+    if (!depts.SAMPLE_3PAGE) return;
+    const keepPhoto = state.resume.personal.photo;
+    state.resume = u.deepClone(depts.SAMPLE_3PAGE);
+    state.resume.personal.photo = keepPhoto || '';
+    state.resume.visibility = depts.emptyResume('it').visibility;
+    state.design.autoFitOnePage = false;
+    state.design.density = 'standard';
+    state.design.accent = '#16a34a';
+    state.missingHighlight = null;
+    if (state.rawAtsView) toggleRawAtsView();
+    saveResume();
+    saveDesign();
+    renderAutofillBanner();
+    renderHeaderDeptSelect();
+    switchTab('content');
+    renderPreview();
+    u.toast('Loaded 3-Page Senior Architect sample (Multi-Page Mode ON)!', 'success', 3800);
+  }
+
   // ---------- Direct A4 PDF Export (html2pdf.js 1:1 Clone) ----------
   function handleBlockedExport() {
     const user = auth.getCurrentUser();
@@ -1790,7 +1829,7 @@
       'src/js/core/config.js', 'src/js/core/utils.js',
       'src/js/data/departments.js',
       'src/js/features/parser.js', 'src/js/features/templates.js',
-      'src/js/features/pdf-export.js', 'src/js/features/spellcheck.js',
+      'src/js/features/pdf-export.js', 'src/js/features/spellcheck.js', 'src/js/features/ats-suite.js',
       'src/js/services/notifications.js', 'src/js/services/i18n.js', 'src/js/services/auth.js', 'src/js/services/firebase-sync.js', 'src/js/services/security.js',
       'src/js/services/admin.js', 'src/js/services/pwa.js',
       'src/js/pages/landing.js', 'src/js/app.js',
@@ -2497,6 +2536,354 @@
     });
   }
 
+  // ---------- ATS Shortlisting & Optimization Suite ----------
+  function updateAtsBadge() {
+    if (!ats) return;
+    const btn = document.getElementById('btn-open-ats-suite');
+    const txt = document.getElementById('ats-score-badge-text');
+    if (!btn || !txt) return;
+    const rep = ats.computeChecklistAndScore(state.resume);
+    txt.textContent = 'ATS ' + rep.score + '%';
+    if (rep.score >= 75) {
+      btn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition shrink-0';
+    } else if (rep.score >= 50) {
+      btn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 transition shrink-0';
+    } else {
+      btn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-300 hover:bg-rose-200 transition shrink-0';
+    }
+  }
+
+  function addSkillKeywordToResume(kw) {
+    const clean = String(kw || '').trim();
+    if (!clean) return false;
+    state.resume.skills = state.resume.skills || [];
+    const existsFlat = state.resume.skills.some(function (s) { return s.toLowerCase() === clean.toLowerCase(); });
+    if (!existsFlat) state.resume.skills.push(clean);
+
+    // Also sync into categorized skillGroups when present so categorized templates show it immediately
+    if (Array.isArray(state.resume.skillGroups) && state.resume.skillGroups.length) {
+      const existsInGroup = state.resume.skillGroups.some(function (g) {
+        return (g.items || []).some(function (it) { return it.toLowerCase() === clean.toLowerCase(); });
+      });
+      if (!existsInGroup) {
+        const lastGrp = state.resume.skillGroups[state.resume.skillGroups.length - 1];
+        lastGrp.items = lastGrp.items || [];
+        lastGrp.items.push(clean);
+      }
+    }
+    saveResume();
+    if (state.activeTab === 'content') renderContentTab();
+    renderPreview();
+    return true;
+  }
+
+  function renderRawAtsHtml(view) {
+    const chips = view.checks.map(function (c) {
+      return '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ' +
+        (c.pass ? 'bg-emerald-900/50 text-emerald-300 border-emerald-600/60' : 'bg-amber-900/50 text-amber-300 border-amber-600/60') + '">' +
+        '<i class="fa-solid ' + (c.pass ? 'fa-check' : 'fa-triangle-exclamation') + '"></i> ' + u.escapeHtml(c.label) +
+      '</span>';
+    }).join('');
+    return '<div class="max-w-3xl mx-auto">' +
+      '<div class="flex flex-wrap items-center justify-between gap-2 mb-3">' +
+        '<div>' +
+          '<h3 class="text-sm font-extrabold text-white flex items-center gap-2"><i class="fa-solid fa-robot text-emerald-400"></i> Raw ATS Bot View — Exact Plain Text</h3>' +
+          '<p class="text-[11px] text-slate-300">This is how ATS software reads your resume (no colors, columns, icons, or photo).</p>' +
+        '</div>' +
+        '<button type="button" data-copy-raw-ats class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition"><i class="fa-regular fa-copy mr-1.5"></i>Copy Text</button>' +
+      '</div>' +
+      '<div class="flex flex-wrap gap-1.5 mb-3">' + chips + '</div>' +
+      '<pre translate="no" dir="ltr" class="notranslate bg-slate-950 border border-slate-700 rounded-xl p-4 sm:p-5 text-[12px] leading-relaxed font-mono text-emerald-100 whitespace-pre-wrap break-words shadow-inner">' + u.escapeHtml(view.text) + '</pre>' +
+    '</div>';
+  }
+
+  function renderRawAtsPane() {
+    if (!ats) return;
+    const pane = document.getElementById('raw-ats-preview-pane');
+    if (!pane) return;
+    const view = ats.buildRawAtsView(state.resume);
+    pane.innerHTML = renderRawAtsHtml(view);
+    const copyBtn = pane.querySelector('[data-copy-raw-ats]');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(view.text).catch(function () {});
+        }
+        u.toast('Plain ATS resume text copied!', 'success', 2200);
+      });
+    }
+  }
+
+  function toggleRawAtsView() {
+    state.rawAtsView = !state.rawAtsView;
+    const canvas = document.getElementById('preview-canvas-bg');
+    const rawPane = document.getElementById('raw-ats-preview-pane');
+    const btn = document.getElementById('btn-toggle-ats-view');
+    const txt = document.getElementById('ats-view-btn-text');
+    if (canvas) canvas.classList.toggle('hidden', state.rawAtsView);
+    if (rawPane) rawPane.classList.toggle('hidden', !state.rawAtsView);
+    if (txt) txt.textContent = state.rawAtsView ? 'Visual A4' : 'Bot View';
+    if (btn) {
+      btn.className = state.rawAtsView
+        ? 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-white border border-slate-800 hover:bg-slate-700 transition shrink-0'
+        : 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 transition shrink-0';
+    }
+    if (state.rawAtsView) renderRawAtsPane();
+    else applyZoom();
+  }
+
+  function openAtsSuiteModal(tabId) {
+    if (tabId) state.atsSuiteTab = tabId;
+    renderAtsSuiteModal();
+    document.getElementById('ats-suite-modal').classList.remove('hidden');
+  }
+
+  function renderAtsSuiteModal() {
+    if (!ats) return;
+    const body = document.getElementById('ats-suite-modal-body');
+    if (!body) return;
+
+    document.querySelectorAll('.ats-tab-btn').forEach(function (b) {
+      const on = b.getAttribute('data-ats-tab') === state.atsSuiteTab;
+      b.className = 'ats-tab-btn px-3 py-2.5 text-xs whitespace-nowrap inline-flex items-center gap-1.5 border-b-2 transition ' +
+        (on ? 'font-bold border-emerald-600 text-emerald-950' : 'font-semibold border-transparent text-emerald-700 hover:text-emerald-950');
+    });
+
+    if (state.atsSuiteTab === 'checklist') {
+      const rep = ats.computeChecklistAndScore(state.resume);
+      const barClr = rep.score >= 75 ? 'bg-emerald-500' : (rep.score >= 50 ? 'bg-amber-500' : 'bg-rose-500');
+      const badgeClr = rep.score >= 75 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : (rep.score >= 50 ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-rose-100 text-rose-700 border-rose-300');
+      body.innerHTML =
+        '<div class="bg-green-50 border border-green-200 rounded-2xl p-4 mb-4 flex flex-col sm:flex-row sm:items-center gap-4">' +
+          '<div class="w-20 h-20 rounded-2xl bg-white border-2 ' + (rep.score >= 75 ? 'border-emerald-500 text-emerald-700' : rep.score >= 50 ? 'border-amber-500 text-amber-700' : 'border-rose-500 text-rose-700') + ' flex flex-col items-center justify-center shrink-0 mx-auto sm:mx-0 shadow-sm">' +
+            '<span class="text-2xl font-black leading-none">' + rep.score + '</span>' +
+            '<span class="text-[10px] font-bold uppercase tracking-wider">/ 100</span>' +
+          '</div>' +
+          '<div class="flex-1 min-w-0">' +
+            '<div class="flex items-center justify-between gap-2 mb-1.5 flex-wrap">' +
+              '<h3 class="text-sm font-extrabold text-emerald-950">Resume Readiness &amp; Readability</h3>' +
+              '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ' + badgeClr + '">' + u.escapeHtml(rep.grade) + '</span>' +
+            '</div>' +
+            '<div class="w-full h-2.5 rounded-full bg-green-200 overflow-hidden mb-2"><div class="h-full ' + barClr + ' transition-all duration-300" style="width:' + rep.score + '%"></div></div>' +
+            '<div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-emerald-800">' +
+              '<span>Summary: ' + rep.stats.summaryWords + ' words</span>' +
+              '<span>Metrics: ' + rep.stats.metricBullets + '/' + rep.stats.totalBullets + ' bullets</span>' +
+              '<span>Skills: ' + rep.stats.skillsCount + '</span>' +
+              '<span>Weak starters: ' + rep.stats.weakCount + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="space-y-2">' +
+          rep.items.map(function (it) {
+            const ic = it.status === 'pass' ? 'fa-circle-check text-emerald-600' : (it.status === 'warn' ? 'fa-triangle-exclamation text-amber-500' : 'fa-circle-xmark text-rose-500');
+            const bg = it.status === 'pass' ? 'bg-white border-green-200' : (it.status === 'warn' ? 'bg-amber-50/70 border-amber-200' : 'bg-rose-50/70 border-rose-200');
+            return '<div class="border rounded-xl p-3 flex items-start gap-2.5 ' + bg + '">' +
+              '<i class="fa-solid ' + ic + ' mt-0.5 shrink-0"></i>' +
+              '<div class="min-w-0 flex-1">' +
+                '<div class="text-xs font-bold text-emerald-950">' + u.escapeHtml(it.title) + '</div>' +
+                '<div class="text-[11px] text-emerald-800/85 mt-0.5">' + u.escapeHtml(it.detail) + '</div>' +
+              '</div>' +
+              '<span class="text-[10px] font-mono text-emerald-700 shrink-0">' + it.weight + 'pt</span>' +
+            '</div>';
+          }).join('') +
+        '</div>';
+      return;
+    }
+
+    if (state.atsSuiteTab === 'jd') {
+      const m = ats.matchJobDescription(state.atsJdText, state.resume);
+      const pctClr = m.matchPct >= 75 ? 'text-emerald-700' : (m.matchPct >= 45 ? 'text-amber-700' : 'text-rose-700');
+      const barClr = m.matchPct >= 75 ? 'bg-emerald-500' : (m.matchPct >= 45 ? 'bg-amber-500' : 'bg-rose-500');
+      body.innerHTML =
+        '<div class="space-y-3.5">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<label class="rc-label mb-0 font-bold text-emerald-950">Paste Job Description (Naukri, LinkedIn, Internshala)</label>' +
+            '<button type="button" id="btn-jd-sample" class="text-[11px] font-bold text-emerald-600 hover:underline"><i class="fa-solid fa-flask mr-1"></i>Insert Sample JD</button>' +
+          '</div>' +
+          '<textarea id="jd-match-textarea" rows="5" class="rc-textarea text-xs font-mono" placeholder="Paste full job description requirements &amp; skills here...">' + u.escapeHtml(state.atsJdText) + '</textarea>' +
+          '<div class="flex items-center gap-2">' +
+            '<button type="button" id="btn-run-jd-match" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow transition"><i class="fa-solid fa-magnifying-glass-chart mr-1.5"></i>Analyze Match %</button>' +
+            (state.atsJdText ? '<button type="button" id="btn-clear-jd" class="px-3 py-2 rounded-xl bg-green-100 hover:bg-green-200 text-emerald-900 text-xs font-bold">Clear</button>' : '') +
+          '</div>' +
+          (m.empty
+            ? '<div class="bg-green-50 border border-green-200 rounded-xl p-5 text-center text-xs text-emerald-800">Paste any Job Description above to see your instant <strong>Match %</strong>, missing keywords, and <strong>1-Click Add to Skills</strong> suggestions.</div>'
+            : '<div class="bg-green-50 border border-green-200 rounded-2xl p-4 space-y-4">' +
+                '<div>' +
+                  '<div class="flex items-center justify-between gap-2 mb-1.5">' +
+                    '<span class="text-xs font-bold text-emerald-950">JD Keyword Match (' + m.matched.length + ' / ' + m.total + ' keywords found)</span>' +
+                    '<span class="text-xl font-black ' + pctClr + '">' + m.matchPct + '%</span>' +
+                  '</div>' +
+                  '<div class="w-full h-2.5 rounded-full bg-green-200 overflow-hidden"><div class="h-full ' + barClr + ' transition-all" style="width:' + m.matchPct + '%"></div></div>' +
+                '</div>' +
+                '<div>' +
+                  '<div class="flex items-center justify-between gap-2 mb-2 flex-wrap">' +
+                    '<span class="text-xs font-extrabold text-amber-800"><i class="fa-solid fa-circle-plus mr-1"></i>Missing Keywords (' + m.missing.length + ') — Click to Add</span>' +
+                    (m.missing.length > 1 ? '<button type="button" id="btn-add-all-missing" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-extrabold">+ Add Top ' + Math.min(8, m.missing.length) + '</button>' : '') +
+                  '</div>' +
+                  (m.missing.length
+                    ? '<div class="flex flex-wrap gap-1.5">' + m.missing.map(function (kw) {
+                        return '<button type="button" data-add-jd-kw="' + u.escapeHtml(kw) + '" class="px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-600 hover:text-white border border-amber-300 hover:border-emerald-600 text-amber-900 text-[11px] font-bold transition">+ ' + u.escapeHtml(kw) + '</button>';
+                      }).join('') + '</div>'
+                    : '<div class="text-xs font-bold text-emerald-700">Awesome! Every detected JD keyword is already in your resume ✓</div>') +
+                '</div>' +
+                '<div>' +
+                  '<div class="text-xs font-extrabold text-emerald-800 mb-2"><i class="fa-solid fa-check mr-1"></i>Matched Keywords (' + m.matched.length + ')</div>' +
+                  '<div class="flex flex-wrap gap-1.5">' + (m.matched.length ? m.matched.map(function (kw) {
+                    return '<span class="px-2.5 py-1 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-800 text-[11px] font-bold">✓ ' + u.escapeHtml(kw) + '</span>';
+                  }).join('') : '<span class="text-xs text-emerald-700">None matched yet.</span>') + '</div>' +
+                '</div>' +
+              '</div>') +
+        '</div>';
+
+      const ta = document.getElementById('jd-match-textarea');
+      if (ta) ta.addEventListener('input', function () { state.atsJdText = ta.value; });
+      const smp = document.getElementById('btn-jd-sample');
+      if (smp) smp.addEventListener('click', function () { state.atsJdText = ats.SAMPLE_JD; renderAtsSuiteModal(); });
+      const run = document.getElementById('btn-run-jd-match');
+      if (run) run.addEventListener('click', function () { if (ta) state.atsJdText = ta.value; renderAtsSuiteModal(); });
+      const clr = document.getElementById('btn-clear-jd');
+      if (clr) clr.addEventListener('click', function () { state.atsJdText = ''; renderAtsSuiteModal(); });
+      body.querySelectorAll('[data-add-jd-kw]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const kw = btn.getAttribute('data-add-jd-kw');
+          addSkillKeywordToResume(kw);
+          u.toast('Added "' + kw + '" to Skills!', 'success', 2000);
+          renderAtsSuiteModal();
+        });
+      });
+      const addAll = document.getElementById('btn-add-all-missing');
+      if (addAll) {
+        addAll.addEventListener('click', function () {
+          const batch = m.missing.slice(0, 8);
+          batch.forEach(addSkillKeywordToResume);
+          u.toast('Added ' + batch.length + ' missing keywords to Skills!', 'success', 2600);
+          renderAtsSuiteModal();
+        });
+      }
+      return;
+    }
+
+    if (state.atsSuiteTab === 'bullets') {
+      const flagged = ats.scanWeakBullets(state.resume);
+      const roles = Object.keys(ats.BULLET_TEMPLATES);
+      const tplList = ats.BULLET_TEMPLATES[state.atsTemplateRole] || ats.BULLET_TEMPLATES['Fresher / General'];
+
+      body.innerHTML =
+        '<div class="space-y-5">' +
+          // Interactive Quick Enhancer
+          '<div class="bg-green-50 border border-green-200 rounded-2xl p-4">' +
+            '<h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-950 mb-2"><i class="fa-solid fa-bolt text-amber-500 mr-1"></i> Instant Bullet Rewriter</h3>' +
+            '<div class="flex flex-col sm:flex-row gap-2 mb-2.5">' +
+              '<input id="enhancer-input" class="rc-input flex-1 text-xs" placeholder="e.g. Made a website in React" />' +
+              '<button type="button" id="btn-run-enhancer" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0">Upgrade Line</button>' +
+            '</div>' +
+            '<div id="enhancer-output" class="space-y-2"></div>' +
+          '</div>' +
+
+          // Weak bullets detected in current resume
+          '<div>' +
+            '<h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-950 mb-2"><i class="fa-solid fa-list-check text-emerald-600 mr-1"></i> Weak / Unquantified Bullets in Your Resume (' + flagged.length + ')</h3>' +
+            (flagged.length
+              ? '<div class="space-y-3">' + flagged.slice(0, 6).map(function (f, i) {
+                  return '<div class="bg-white border border-amber-200 rounded-xl p-3.5 space-y-2">' +
+                    '<div class="flex items-start justify-between gap-2 flex-wrap">' +
+                      '<div class="text-xs font-bold text-slate-900"><span class="text-emerald-700">[' + u.escapeHtml(f.entryTitle) + ']</span> ' + u.escapeHtml(f.original) + '</div>' +
+                      '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 shrink-0">' + u.escapeHtml(f.reasons.join(' • ')) + '</span>' +
+                    '</div>' +
+                    '<div class="space-y-1.5">' + f.suggestions.slice(0, 2).map(function (sg, sIdx) {
+                      return '<div class="flex items-center justify-between gap-2 bg-green-50 border border-green-200 rounded-lg px-2.5 py-2 text-[11px] text-emerald-950">' +
+                        '<span class="flex-1">' + u.escapeHtml(sg.text) + '</span>' +
+                        '<button type="button" data-apply-bullet="' + i + '-' + sIdx + '" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold shrink-0">Use This</button>' +
+                      '</div>';
+                    }).join('') + '</div>' +
+                  '</div>';
+                }).join('') + '</div>'
+              : '<div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs font-bold text-emerald-800">All bullets look strong with measurable impact ✓</div>') +
+          '</div>' +
+
+          // Role-wise Template Bank
+          '<div class="bg-white border border-green-200 rounded-2xl p-4">' +
+            '<div class="flex items-center justify-between gap-2 flex-wrap mb-3">' +
+              '<h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-950"><i class="fa-solid fa-book-open text-sky-600 mr-1"></i> Role-Wise Bullet Template Bank</h3>' +
+              '<select id="ats-role-tpl-select" class="rc-select w-full sm:w-48 py-1 text-xs font-semibold">' +
+                roles.map(function (r) { return '<option value="' + u.escapeHtml(r) + '"' + (r === state.atsTemplateRole ? ' selected' : '') + '>' + u.escapeHtml(r) + '</option>'; }).join('') +
+              '</select>' +
+            '</div>' +
+            '<div class="space-y-2">' + tplList.map(function (t, ti) {
+              return '<div class="flex items-center justify-between gap-2 bg-green-50/80 border border-green-200 rounded-lg p-2.5 text-[11px] text-emerald-950">' +
+                '<span class="flex-1">' + u.escapeHtml(t) + '</span>' +
+                '<button type="button" data-copy-tpl-bullet="' + ti + '" class="px-2.5 py-1 rounded-md bg-white hover:bg-green-100 border border-green-300 text-emerald-900 text-[10px] font-bold shrink-0">Copy</button>' +
+              '</div>';
+            }).join('') + '</div>' +
+          '</div>' +
+        '</div>';
+
+      const enhBtn = document.getElementById('btn-run-enhancer');
+      const enhInp = document.getElementById('enhancer-input');
+      const enhOut = document.getElementById('enhancer-output');
+      function runQuickEnhancer() {
+        const val = enhInp ? enhInp.value.trim() : '';
+        if (!val) return;
+        const upgrades = ats.enhanceBullet(val);
+        enhOut.innerHTML = upgrades.map(function (up, idx) {
+          return '<div class="flex items-center justify-between gap-2 bg-white border border-green-200 rounded-lg p-2.5 text-[11px] text-emerald-950">' +
+            '<div class="flex-1"><span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 mr-1.5">' + u.escapeHtml(up.tag) + '</span>' + u.escapeHtml(up.text) + '</div>' +
+            '<button type="button" data-copy-enh="' + idx + '" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold shrink-0">Copy</button>' +
+          '</div>';
+        }).join('');
+        enhOut.querySelectorAll('[data-copy-enh]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            const txt = upgrades[Number(b.getAttribute('data-copy-enh'))].text;
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(function () {});
+            u.toast('Upgraded bullet copied! Paste into any role/project.', 'success', 2400);
+          });
+        });
+      }
+      if (enhBtn) enhBtn.addEventListener('click', runQuickEnhancer);
+      if (enhInp) enhInp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); runQuickEnhancer(); } });
+
+      body.querySelectorAll('[data-apply-bullet]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const parts = btn.getAttribute('data-apply-bullet').split('-');
+          const f = flagged[Number(parts[0])];
+          const sg = f && f.suggestions[Number(parts[1])];
+          if (!f || !sg) return;
+          state.resume[f.section][f.entryIdx].bullets[f.bulletIdx] = sg.text;
+          saveResume();
+          if (state.activeTab === 'content') renderContentTab();
+          renderPreview();
+          u.toast('Bullet upgraded! Adjust numbers to match your real results.', 'success', 3200);
+          renderAtsSuiteModal();
+        });
+      });
+
+      const roleSel = document.getElementById('ats-role-tpl-select');
+      if (roleSel) {
+        roleSel.addEventListener('change', function () { state.atsTemplateRole = roleSel.value; renderAtsSuiteModal(); });
+      }
+      body.querySelectorAll('[data-copy-tpl-bullet]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const txt = tplList[Number(btn.getAttribute('data-copy-tpl-bullet'))];
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(function () {});
+          u.toast('Template bullet copied!', 'success', 2000);
+        });
+      });
+      return;
+    }
+
+    if (state.atsSuiteTab === 'bot') {
+      const view = ats.buildRawAtsView(state.resume);
+      body.innerHTML = renderRawAtsHtml(view).replace('max-w-3xl mx-auto', 'bg-slate-900 text-slate-100 rounded-2xl p-4');
+      const copyBtn = body.querySelector('[data-copy-raw-ats]');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(view.text).catch(function () {});
+          u.toast('Plain ATS resume text copied!', 'success', 2200);
+        });
+      }
+    }
+  }
+
   // ---------- Spell & Proofread Checker UI ----------
   function updateSpellBadge() {
     if (!spell) return;
@@ -2622,7 +3009,7 @@
     }
   }
 
-  // ---------- FlowCV-Style Arrange, Rename & Replace Sections ----------
+  // ---------- Arrange, Rename & Replace Sections ----------
   function moveSection(secKey, delta) {
     const order = tpls.getOrderedSectionKeys(state.resume);
     const idx = order.indexOf(secKey);
@@ -2855,6 +3242,22 @@
       spellBtn.addEventListener('click', openSpellModal);
     }
 
+    // ATS Optimizer Suite & Raw Bot View toggle buttons
+    const atsBtn = document.getElementById('btn-open-ats-suite');
+    if (atsBtn) {
+      atsBtn.addEventListener('click', function () { openAtsSuiteModal('checklist'); });
+    }
+    const botToggleBtn = document.getElementById('btn-toggle-ats-view');
+    if (botToggleBtn) {
+      botToggleBtn.addEventListener('click', toggleRawAtsView);
+    }
+    document.querySelectorAll('.ats-tab-btn').forEach(function (tb) {
+      tb.addEventListener('click', function () {
+        state.atsSuiteTab = tb.getAttribute('data-ats-tab');
+        renderAtsSuiteModal();
+      });
+    });
+
     // 1-Page Auto-Fit toggle button
     const onePageBtn = document.getElementById('btn-toggle-onepage');
     if (onePageBtn) {
@@ -2901,6 +3304,8 @@
       });
     }
     document.getElementById('util-load-sample').addEventListener('click', loadDepartmentSample);
+    const load3Btn = document.getElementById('util-load-3page');
+    if (load3Btn) load3Btn.addEventListener('click', loadThreePageSample);
     document.getElementById('util-save-json').addEventListener('click', saveJsonBackup);
     document.getElementById('util-load-json').addEventListener('click', function () {
       document.getElementById('input-load-json').click();
@@ -2963,7 +3368,7 @@
         if (el) el.classList.add('hidden');
       });
     });
-    ['paste-modal', 'auth-modal', 'pricing-modal', 'clear-modal', 'spellcheck-modal', 'arrange-modal', 'help-modal'].forEach(function (id) {
+    ['paste-modal', 'auth-modal', 'pricing-modal', 'clear-modal', 'spellcheck-modal', 'arrange-modal', 'help-modal', 'ats-suite-modal'].forEach(function (id) {
       const modal = document.getElementById(id);
       if (modal) {
         modal.addEventListener('click', function (e) {
@@ -3010,7 +3415,18 @@
     }
 
     const user = auth.getCurrentUser();
+    const telegramUrl = cfg.CUSTOM_RESUME_TELEGRAM_URL || 'https://t.me/awsm34';
+    const telegramHandle = cfg.CUSTOM_RESUME_TELEGRAM_HANDLE || '@awsm34';
     body.innerHTML =
+      '<div class="mb-3.5 p-3 rounded-xl bg-sky-50 border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">' +
+        '<div class="flex items-center gap-2.5 text-xs text-sky-950">' +
+          '<span class="w-8 h-8 rounded-lg bg-sky-500 text-white flex items-center justify-center shrink-0"><i class="fa-brands fa-telegram text-base"></i></span>' +
+          '<div><div class="font-extrabold leading-tight">Want a Custom Resume?</div><div class="text-[11px] text-sky-800">Contact us directly on Telegram for personalized resume creation.</div></div>' +
+        '</div>' +
+        '<a href="' + u.escapeHtml(telegramUrl) + '" target="_blank" rel="noopener noreferrer" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-[11px] font-bold shadow transition">' +
+          '<i class="fa-brands fa-telegram"></i> ' + u.escapeHtml(telegramHandle) +
+        '</a>' +
+      '</div>' +
       '<div id="help-error" class="hidden mb-3 px-3 py-2 rounded-lg bg-rose-100 border border-rose-300 text-rose-700 text-xs font-medium"></div>' +
       '<form id="help-support-form" novalidate class="space-y-3">' +
         '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
