@@ -6,7 +6,7 @@
 html {
   scroll-behavior: smooth;
   height: auto;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body.rc-landing {
@@ -14,7 +14,78 @@ body.rc-landing {
   min-height: 100vh;
   background-color: #f0fdf4;
   color: #052e16;
-  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+section[id] {
+  scroll-margin-top: 84px;
+}
+
+/* Strict fixed navbar polish + active section green underline */
+#lp-navbar.rc-nav-scrolled {
+  box-shadow: 0 8px 24px -10px rgba(6, 78, 59, 0.2);
+}
+
+.lp-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  transition: color 0.2s ease;
+}
+
+.lp-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #10b981, #16a34a);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp-nav-link:hover::after {
+  transform: scaleX(0.45);
+}
+
+.lp-nav-link.is-active {
+  color: #16a34a;
+}
+
+.lp-nav-link.is-active::after {
+  transform: scaleX(1);
+}
+
+.lp-mobile-link {
+  position: relative;
+  border-left: 3px solid transparent;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.lp-mobile-link.is-active {
+  color: #15803d;
+  background-color: #ecfdf5;
+  border-left-color: #16a34a;
+}
+
+.lp-scroll-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: transparent;
+  pointer-events: none;
+}
+
+.lp-scroll-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #10b981, #16a34a, #22c55e);
+  transition: width 0.08s linear;
 }
 
 .rc-hero-bg {

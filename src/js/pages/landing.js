@@ -116,7 +116,7 @@
       document.querySelectorAll('[data-lp-filter]').forEach(function (b) {
         const on = b.getAttribute('data-lp-filter') === activeFilter;
         b.className = 'lp-filter-btn px-4 py-2 rounded-xl text-xs font-bold border transition ' +
-          (on ? 'bg-emerald-600 text-white border-emerald-600 shadow' : 'bg-green-50 text-emerald-800 border-green-200 hover:border-emerald-400');
+          (on ? 'bg-emerald-600 text-white border-emerald-600 shadow' : 'bg-white text-emerald-800 border-green-200 hover:border-emerald-400');
       });
       renderGallery();
     });
@@ -145,4 +145,83 @@
       link.addEventListener('click', function () { setMenu(false); });
     });
   }
+
+  // Strict fixed navbar scroll-spy (active green underline + scroll progress bar)
+  const navbar = document.getElementById('lp-navbar');
+  const progressBar = document.getElementById('lp-scroll-progress');
+  const navLinks = Array.prototype.slice.call(document.querySelectorAll('a[data-section]'));
+  const sectionIds = Array.from(new Set(navLinks.map(function (a) { return a.getAttribute('data-section'); })));
+  const sections = sectionIds
+    .map(function (id) { return document.getElementById(id); })
+    .filter(Boolean);
+
+  function setActiveSection(activeId) {
+    navLinks.forEach(function (link) {
+      const isMatch = Boolean(activeId) && link.getAttribute('data-section') === activeId;
+      link.classList.toggle('is-active', isMatch);
+      if (isMatch) {
+        link.setAttribute('aria-current', 'true');
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    });
+  }
+
+  let spyTicking = false;
+  function updateScrollSpy() {
+    spyTicking = false;
+    const scrollY = window.scrollY || window.pageYOffset || 0;
+    const navH = navbar ? navbar.offsetHeight : 80;
+
+    // Subtle shadow when scrolled
+    if (navbar) {
+      navbar.classList.toggle('rc-nav-scrolled', scrollY > 12);
+    }
+
+    // Continuous green progress bar along bottom edge of navbar
+    if (progressBar) {
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      const pct = Math.min(100, Math.max(0, (scrollY / maxScroll) * 100));
+      progressBar.style.width = pct.toFixed(2) + '%';
+    }
+
+    // Determine currently visible section sorted by actual DOM position
+    if (!sections.length) return;
+    const ordered = sections.slice().sort(function (a, b) {
+      return a.offsetTop - b.offsetTop;
+    });
+    const probeY = scrollY + navH + 90;
+    let current = '';
+
+    // At the very bottom of the page, highlight the last section
+    if ((window.innerHeight + scrollY) >= (document.documentElement.scrollHeight - 8)) {
+      current = ordered[ordered.length - 1].id;
+    } else {
+      for (let i = 0; i < ordered.length; i++) {
+        if (probeY >= ordered[i].offsetTop) {
+          current = ordered[i].id;
+        }
+      }
+    }
+    setActiveSection(current);
+  }
+
+  function requestSpyUpdate() {
+    if (!spyTicking) {
+      spyTicking = true;
+      window.requestAnimationFrame(updateScrollSpy);
+    }
+  }
+
+  navLinks.forEach(function (link) {
+    link.addEventListener('click', function () {
+      const id = link.getAttribute('data-section');
+      if (id) setActiveSection(id);
+    });
+  });
+
+  window.addEventListener('scroll', requestSpyUpdate, { passive: true });
+  window.addEventListener('resize', requestSpyUpdate, { passive: true });
+  updateScrollSpy();
 })();

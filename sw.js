@@ -3,7 +3,7 @@
  * Strategy: Network-First for HTML/JS/CSS (always fresh updates),
  * Cache fallback when temporarily offline.
  */
-const CACHE_NAME = 'awsmresume-v4.12';
+const CACHE_NAME = 'awsmresume-v4.14';
 const PRECACHE_URLS = [
   './',
   './index.html',
