@@ -134,51 +134,51 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
 
   <!-- Template styles (for live mini A4 previews on homepage) + Landing CSS -->
-  <link rel="stylesheet" href="src/styles/styles.css?v=4.15" />
-  <link rel="stylesheet" href="src/styles/landing.css?v=4.23" />
+  <link rel="stylesheet" href="src/styles/styles.css?v=4.27" />
+  <link rel="stylesheet" href="src/styles/landing.css?v=4.33" />
   <!-- Vercel Web Analytics -->
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
-<body class="rc-landing font-sans text-emerald-950 pt-[72px] sm:pt-20">
+<body class="rc-landing font-sans text-slate-900 pt-[68px] sm:pt-[72px]">
 
   <!-- ==================== STRICT FIXED NAVBAR ==================== -->
-  <header id="lp-navbar" class="fixed top-0 left-0 right-0 z-40 bg-white border-b border-green-200 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
+  <header id="lp-navbar" class="fixed top-0 left-0 right-0 z-40 bg-white border-b border-slate-200/90">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[68px] sm:h-[72px] flex items-center justify-between gap-2 sm:gap-4">
       <!-- Brand -->
-      <a href="index.html" class="flex items-center gap-2.5 sm:gap-3 shrink-0 min-w-0">
-        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
+      <a href="index.html" class="flex items-center gap-2.5 shrink-0 min-w-0">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-600 flex items-center justify-center shadow-sm shrink-0">
           <i class="fa-solid fa-file-signature text-white text-sm sm:text-base"></i>
         </div>
         <div class="flex items-center gap-1.5 leading-none">
-          <span class="font-extrabold text-base sm:text-xl tracking-tight text-emerald-950">AwsmResume</span>
-          <span class="rc-brand-pro px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-emerald-100 text-emerald-700 border border-emerald-300">PRO</span>
+          <span class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900">AwsmResume</span>
+          <span class="rc-brand-pro px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded bg-emerald-50 text-emerald-700 border border-emerald-200">PRO</span>
         </div>
       </a>
 
       <!-- Center Nav Links (Desktop) -->
-      <nav aria-label="Primary" class="hidden md:flex items-center gap-6 lg:gap-8 text-sm lg:text-[15px] font-bold text-emerald-900">
-        <a href="#templates" data-section="templates" class="lp-nav-link hover:text-emerald-600 transition py-2">Templates</a>
-        <a href="#features" data-section="features" class="lp-nav-link hover:text-emerald-600 transition py-2">Features</a>
-        <a href="#how-it-works" data-section="how-it-works" class="lp-nav-link hover:text-emerald-600 transition py-2">How It Works</a>
-        <a href="#pricing" data-section="pricing" class="lp-nav-link hover:text-emerald-600 transition py-2">Pricing</a>
-        <a href="#faq" data-section="faq" class="lp-nav-link hover:text-emerald-600 transition py-2">FAQ</a>
+      <nav aria-label="Primary" class="hidden md:flex items-center gap-6 lg:gap-7 text-sm font-semibold text-slate-600">
+        <a href="#templates" data-section="templates" class="lp-nav-link hover:text-slate-900 transition py-2">Templates</a>
+        <a href="#features" data-section="features" class="lp-nav-link hover:text-slate-900 transition py-2">Features</a>
+        <a href="#how-it-works" data-section="how-it-works" class="lp-nav-link hover:text-slate-900 transition py-2">How It Works</a>
+        <a href="#pricing" data-section="pricing" class="lp-nav-link hover:text-slate-900 transition py-2">Pricing</a>
+        <a href="ats-checker.html" class="hover:text-emerald-600 transition py-2 inline-flex items-center gap-1.5">ATS Checker</a>
       </nav>
 
       <!-- Right CTAs -->
-      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-        <a href="builder.html?modal=auth" class="hidden sm:inline-flex items-center px-4 py-2.5 rounded-xl text-sm font-bold text-emerald-800 hover:bg-green-100 border border-green-200 transition whitespace-nowrap">
+      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <a href="builder.html?modal=auth" class="hidden sm:inline-flex items-center px-3.5 py-2 rounded-lg text-sm font-semibold text-slate-700 hover:text-slate-900 hover:bg-slate-100 transition whitespace-nowrap">
           Sign In
         </a>
-        <a href="builder.html" class="inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-600/25 transition whitespace-nowrap">
-          <span class="hidden sm:inline">Build My Resume</span>
+        <a href="builder.html" class="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition whitespace-nowrap">
+          <span class="hidden sm:inline">Create Resume</span>
           <span class="sm:hidden">Build Free</span>
           <i class="fa-solid fa-arrow-right text-[11px]"></i>
         </a>
-        <button id="lp-menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="lp-mobile-menu" class="md:hidden w-10 h-10 rounded-xl bg-green-50 hover:bg-green-100 border border-green-200 text-emerald-900 flex items-center justify-center transition">
-          <i id="lp-menu-icon" class="fa-solid fa-bars text-base"></i>
+        <button id="lp-menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="lp-mobile-menu" class="md:hidden w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center transition">
+          <i id="lp-menu-icon" class="fa-solid fa-bars text-sm"></i>
         </button>
       </div>
     </div>
@@ -189,239 +189,266 @@
     </div>
 
     <!-- Collapsible Mobile Navigation Drawer -->
-    <nav id="lp-mobile-menu" aria-label="Mobile" class="hidden md:hidden border-t border-green-200 bg-white px-4 py-3.5 space-y-1 shadow-xl">
-      <a href="#templates" data-section="templates" class="lp-mobile-link block px-3.5 py-3 rounded-xl text-[15px] font-bold text-emerald-900 hover:bg-green-50">Templates (8)</a>
-      <a href="#features" data-section="features" class="lp-mobile-link block px-3.5 py-3 rounded-xl text-[15px] font-bold text-emerald-900 hover:bg-green-50">Features</a>
-      <a href="#how-it-works" data-section="how-it-works" class="lp-mobile-link block px-3.5 py-3 rounded-xl text-[15px] font-bold text-emerald-900 hover:bg-green-50">How It Works</a>
-      <a href="#pricing" data-section="pricing" class="lp-mobile-link block px-3.5 py-3 rounded-xl text-[15px] font-bold text-emerald-900 hover:bg-green-50">Pricing</a>
-      <a href="#faq" data-section="faq" class="lp-mobile-link block px-3.5 py-3 rounded-xl text-[15px] font-bold text-emerald-900 hover:bg-green-50">FAQ</a>
-      <div class="pt-3 mt-2 border-t border-green-200 flex gap-2.5">
-        <a href="builder.html?modal=auth" class="flex-1 text-center py-3 rounded-xl bg-green-50 hover:bg-green-100 border border-green-200 text-sm font-bold text-emerald-900">Sign In</a>
-        <a href="builder.html" class="flex-1 text-center py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold text-white shadow">Start Free</a>
+    <nav id="lp-mobile-menu" aria-label="Mobile" class="hidden md:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-0.5 shadow-xl">
+      <a href="#templates" data-section="templates" class="lp-mobile-link block px-3.5 py-2.5 rounded-lg text-sm font-semibold text-slate-800 hover:bg-slate-50">Templates (8)</a>
+      <a href="#features" data-section="features" class="lp-mobile-link block px-3.5 py-2.5 rounded-lg text-sm font-semibold text-slate-800 hover:bg-slate-50">Features</a>
+      <a href="#how-it-works" data-section="how-it-works" class="lp-mobile-link block px-3.5 py-2.5 rounded-lg text-sm font-semibold text-slate-800 hover:bg-slate-50">How It Works</a>
+      <a href="#pricing" data-section="pricing" class="lp-mobile-link block px-3.5 py-2.5 rounded-lg text-sm font-semibold text-slate-800 hover:bg-slate-50">Pricing</a>
+      <a href="ats-checker.html" class="block px-3.5 py-2.5 rounded-lg text-sm font-semibold text-emerald-700 hover:bg-emerald-50">Free ATS Checker</a>
+      <a href="#faq" data-section="faq" class="lp-mobile-link block px-3.5 py-2.5 rounded-lg text-sm font-semibold text-slate-800 hover:bg-slate-50">FAQ</a>
+      <div class="pt-3 mt-2 border-t border-slate-200 flex gap-2">
+        <a href="builder.html?modal=auth" class="flex-1 text-center py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-900">Sign In</a>
+        <a href="builder.html" class="flex-1 text-center py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-sm font-semibold text-white">Start Free</a>
       </div>
     </nav>
   </header>
 
   <!-- ==================== HERO SECTION ==================== -->
-  <section class="rc-hero-bg pt-12 pb-16 sm:pt-16 sm:pb-24 border-b border-green-200/80">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+  <section class="rc-hero-bg pt-8 pb-12 sm:pt-11 sm:pb-16 border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
       <!-- Left Copy -->
-      <div class="lg:col-span-6 text-center lg:text-left">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-300 shadow-sm text-xs font-bold text-emerald-800 mb-5">
-          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          ATS-Ready • Native Selectable Vector PDFs
+      <div class="lg:col-span-6 text-center lg:text-left min-w-0">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-slate-200 shadow-sm text-xs font-semibold text-slate-700 mb-4">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          100% Private Browser Parsing • Vector PDF
         </div>
 
-        <h1 class="text-3xl sm:text-5xl lg:text-[54px] font-black tracking-tight text-emerald-950 leading-[1.09] mb-5">
-          Build a <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-green-500">Job-Winning Resume</span> in Minutes
+        <h1 class="text-3xl sm:text-5xl lg:text-[46px] xl:text-[52px] font-black text-slate-900 leading-[1.08] mb-4">
+          Resumes that pass <span class="text-emerald-600">ATS filters</span> and get interviews.
         </h1>
 
-        <p class="text-base sm:text-lg text-emerald-800/90 leading-relaxed max-w-xl mx-auto lg:mx-0 mb-7">
-          Upload your old PDF or Word resume for instant auto-fill, customize from <strong>8 Photo &amp; ATS templates</strong>, reorder &amp; rename sections with drag-and-drop, check spelling mistakes, and export a <strong>100% clickable, text-selectable A4 PDF</strong>.
+        <p class="text-sm sm:text-base lg:text-[17px] text-slate-600 leading-relaxed max-w-xl mx-auto lg:mx-0 mb-6">
+          Import your old PDF, Word, or scanned resume in seconds. Pick from 8 crisp templates, match job keywords, catch typos, and export a <strong>true clickable A4 PDF</strong>.
         </p>
 
-        <div id="lp-hero-ctas" class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 mb-7">
-          <a href="builder.html" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold shadow-xl shadow-emerald-600/25 transition hover:-translate-y-0.5">
-            <i class="fa-solid fa-wand-magic-sparkles"></i>
-            Create My Resume Free
+        <div id="lp-hero-ctas" class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 mb-4">
+          <a href="builder.html" class="w-full sm:w-auto whitespace-nowrap inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-lg shadow-emerald-600/20 transition">
+            Create My Resume Free <i class="fa-solid fa-arrow-right text-xs"></i>
           </a>
-          <a href="builder.html?tab=import" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-green-50 border border-green-300 text-emerald-900 text-sm font-bold shadow-sm transition">
+          <a href="builder.html?tab=import" class="w-full sm:w-auto whitespace-nowrap inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-sm font-semibold shadow-sm transition">
             <i class="fa-solid fa-cloud-arrow-up text-emerald-600"></i>
             Import Old Resume
           </a>
-          <a href="ats-checker.html" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-sm font-bold shadow-sm transition">
-            <i class="fa-solid fa-bullseye text-emerald-600"></i>
-            Free ATS Check
-          </a>
         </div>
 
-        <div class="flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 text-xs font-semibold text-emerald-700">
-          <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-600"></i> Clickable Links in PDF</span>
-          <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-600"></i> 1-Page &amp; 2–3 Page Support</span>
-          <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-600"></i> Starts at ₹19</span>
+        <div class="mb-5 text-xs sm:text-sm text-slate-600">
+          Already have a resume?
+          <a href="ats-checker.html" class="font-bold text-emerald-600 hover:text-emerald-700 underline underline-offset-4 ml-1 whitespace-nowrap">Check ATS Score Free →</a>
+        </div>
+
+        <div class="flex flex-wrap lg:flex-nowrap items-center justify-center lg:justify-start gap-x-4 gap-y-1.5 text-xs font-medium text-slate-500">
+          <span class="inline-flex items-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-check text-emerald-600"></i> Zero server uploads</span>
+          <span class="inline-flex items-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-check text-emerald-600"></i> Clickable PDF links</span>
+          <span class="inline-flex items-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-check text-emerald-600"></i> Starts at ₹19</span>
         </div>
       </div>
 
-      <!-- Right Live Resume Mockup -->
+      <!-- Right Live Resume Mockup (clean bottom badges — never cover name or avatar!) -->
       <div class="lg:col-span-6 relative flex justify-center">
-        <div class="relative w-full max-w-[440px]">
+        <div class="relative w-full max-w-[390px] pb-5">
           <div class="rc-hero-mockup">
             <div id="hero-resume-scaler" translate="no" class="rc-hero-scaler notranslate" dir="ltr"></div>
           </div>
 
-          <!-- Floating Badge 1: ATS Score -->
-          <div class="rc-float-badge hidden sm:flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white border border-emerald-200 shadow-xl absolute -left-6 top-10">
-            <div class="w-9 h-9 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-black text-xs">96%</div>
+          <div class="hidden lg:flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-lg absolute -left-5 bottom-0">
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center font-black text-[11px]">96%</div>
             <div class="leading-tight">
-              <div class="text-xs font-extrabold text-emerald-950">ATS Friendly</div>
-              <div class="text-[10px] text-emerald-700">Selectable text PDF</div>
+              <div class="text-[11px] font-bold text-slate-900">ATS Score</div>
+              <div class="text-[10px] text-slate-500">Selectable text PDF</div>
             </div>
           </div>
 
-          <!-- Floating Badge 2: Clickable Links -->
-          <div class="rc-float-badge-delay hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-emerald-200 shadow-xl absolute -right-4 top-1/2">
-            <i class="fa-solid fa-link text-emerald-600 text-sm"></i>
-            <span class="text-xs font-bold text-emerald-950">Clickable Links ✓</span>
-          </div>
-
-          <!-- Floating Badge 3: Spell Check -->
-          <div class="rc-float-badge hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 text-white shadow-xl absolute left-6 -bottom-4">
-            <i class="fa-solid fa-spell-check text-emerald-100 text-sm"></i>
-            <span class="text-xs font-bold">0 Spelling Typos • Ready!</span>
+          <div class="hidden lg:flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-900 text-white shadow-lg absolute -right-4 bottom-1">
+            <i class="fa-solid fa-link text-emerald-400 text-xs"></i>
+            <span class="text-[11px] font-semibold whitespace-nowrap">Live Clickable Links</span>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- ==================== METRICS BAND ==================== -->
-  <section class="bg-white border-b border-green-200 py-8">
+  <!-- ==================== TRUST STRIP ==================== -->
+  <section class="bg-white border-b border-slate-200 py-8">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
       <div>
-        <div class="text-3xl font-black text-emerald-600">8</div>
-        <div class="text-xs font-semibold text-emerald-800 mt-0.5">Department Presets</div>
+        <div class="text-2xl sm:text-3xl font-black text-slate-900">8</div>
+        <div class="text-xs font-medium text-slate-500 mt-1">Photo &amp; ATS Templates</div>
       </div>
       <div>
-        <div class="text-3xl font-black text-emerald-600">8</div>
-        <div class="text-xs font-semibold text-emerald-800 mt-0.5">Photo &amp; ATS Templates</div>
+        <div class="text-2xl sm:text-3xl font-black text-slate-900">9</div>
+        <div class="text-xs font-medium text-slate-500 mt-1">Presets (incl. General)</div>
       </div>
       <div>
-        <div class="text-3xl font-black text-emerald-600">378+</div>
-        <div class="text-xs font-semibold text-emerald-800 mt-0.5">Built-in Typo Checks</div>
+        <div class="text-2xl sm:text-3xl font-black text-slate-900">378+</div>
+        <div class="text-xs font-medium text-slate-500 mt-1">Spelling &amp; Typo Checks</div>
       </div>
       <div>
-        <div class="text-3xl font-black text-emerald-600">100%</div>
-        <div class="text-xs font-semibold text-emerald-800 mt-0.5">Text-Selectable Vector PDF</div>
+        <div class="text-2xl sm:text-3xl font-black text-emerald-600">100%</div>
+        <div class="text-xs font-medium text-slate-500 mt-1">Selectable Vector PDFs</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== BEFORE VS AFTER ==================== -->
+  <section id="before-after" class="py-16 sm:py-20 bg-slate-50 border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6">
+      <div class="text-center max-w-2xl mx-auto mb-12">
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">The Difference</span>
+        <h2 class="text-3xl sm:text-4xl font-black text-slate-900 mt-2">Why typical resumes get rejected</h2>
+        <p class="text-sm sm:text-base text-slate-600 mt-2">Most Canva &amp; Word files break inside Applicant Tracking Systems. AwsmResume builds clean, machine-readable PDFs.</p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+        <div class="h-full rounded-2xl bg-white border border-rose-200 p-6 shadow-sm">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-bold mb-4">
+            <i class="fa-solid fa-xmark"></i> Typical Canva / Word Resume
+          </div>
+          <ul class="space-y-3 text-sm text-slate-600">
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-circle-xmark text-rose-500 mt-1 shrink-0"></i><span>Text saved as flat images — recruiters can’t select or copy anything.</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-circle-xmark text-rose-500 mt-1 shrink-0"></i><span>Multi-column tables scramble reading order inside ATS bots.</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-circle-xmark text-rose-500 mt-1 shrink-0"></i><span>LinkedIn, GitHub &amp; email links break when exported.</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-circle-xmark text-rose-500 mt-1 shrink-0"></i><span>Silent typos (<code>gmial.com</code>), weak verbs &amp; missing job keywords.</span></li>
+          </ul>
+        </div>
+
+        <div class="h-full rounded-2xl bg-white border-2 border-emerald-500 p-6 shadow-lg shadow-emerald-950/5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold mb-4">
+            <i class="fa-solid fa-check"></i> AwsmResume Vector ATS PDF
+          </div>
+          <ul class="space-y-3 text-sm text-slate-700 font-medium">
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-circle-check text-emerald-600 mt-1 shrink-0"></i><span>100% real selectable text built with native vector PDF engine.</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-circle-check text-emerald-600 mt-1 shrink-0"></i><span>Verified reading order with live <strong>Raw ATS Bot View</strong>.</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-circle-check text-emerald-600 mt-1 shrink-0"></i><span>Every email, phone, LinkedIn &amp; project URL stays clickable.</span></li>
+            <li class="flex items-start gap-2.5"><i class="fa-solid fa-circle-check text-emerald-600 mt-1 shrink-0"></i><span>Built-in spell check, JD keyword matcher &amp; bullet enhancer.</span></li>
+          </ul>
+        </div>
       </div>
     </div>
   </section>
 
   <!-- ==================== LIVE TEMPLATE SHOWCASE (ALL 8) ==================== -->
-  <section id="templates" class="py-16 sm:py-20 bg-green-50/70 border-b border-green-200">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+  <section id="templates" class="py-16 sm:py-20 bg-white border-b border-slate-200">
+    <div class="w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
         <div>
-          <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Professional Gallery</span>
-          <h2 class="text-3xl sm:text-4xl font-black text-emerald-950 mt-2">8 Recruiter-Approved A4 Templates</h2>
-          <p class="text-sm sm:text-base text-emerald-800/80 mt-2">Every preview below is filled with real sample data — click any card to start editing immediately.</p>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Templates</span>
+          <h2 class="text-3xl sm:text-4xl font-black text-slate-900 mt-2">8 Recruiter-Approved A4 Templates</h2>
+          <p class="text-sm sm:text-base text-slate-600 mt-2">Real live previews — click any template to customize with your own details.</p>
         </div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <button type="button" data-lp-filter="all" class="lp-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white border border-emerald-600 shadow transition">All (8)</button>
-          <button type="button" data-lp-filter="photo" class="lp-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-white text-emerald-800 border border-green-200 hover:border-emerald-400 transition">With Photo (4)</button>
-          <button type="button" data-lp-filter="ats" class="lp-filter-btn px-4 py-2 rounded-xl text-xs font-bold bg-white text-emerald-800 border border-green-200 hover:border-emerald-400 transition">ATS No-Photo (4)</button>
+        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 self-start md:self-auto flex-nowrap">
+          <button type="button" data-lp-filter="all" class="lp-filter-btn whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition">All (8)</button>
+          <button type="button" data-lp-filter="photo" class="lp-filter-btn whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">With Photo (4)</button>
+          <button type="button" data-lp-filter="ats" class="lp-filter-btn whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">ATS No-Photo (4)</button>
         </div>
       </div>
 
-      <div id="lp-templates-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"></div>
+      <div id="lp-templates-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
     </div>
   </section>
 
   <!-- ==================== DEPARTMENT PRESETS ==================== -->
-  <section class="py-14 bg-white border-b border-green-200">
+  <section class="py-14 bg-slate-50 border-b border-slate-200">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 text-center">
-      <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Built For Every Career</span>
-      <h2 class="text-2xl sm:text-3xl font-black text-emerald-950 mt-1.5 mb-7">Pick Your Industry Preset &amp; Start Instantly</h2>
+      <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">All Departments</span>
+      <h2 class="text-2xl sm:text-3xl font-black text-slate-900 mt-1.5 mb-7">Pick your industry preset &amp; start instantly</h2>
       <div id="lp-dept-chips" class="flex flex-wrap justify-center gap-2.5"></div>
     </div>
   </section>
 
   <!-- ==================== FEATURES BENTO GRID ==================== -->
-  <section id="features" class="py-16 sm:py-20 bg-green-50/70 border-b border-green-200">
+  <section id="features" class="py-16 sm:py-20 bg-white border-b border-slate-200">
     <div class="max-w-6xl mx-auto px-4 sm:px-6">
       <div class="text-center max-w-2xl mx-auto mb-12">
-        <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Why AwsmResume</span>
-        <h2 class="text-3xl sm:text-4xl font-black text-emerald-950 mt-2">Everything Needed to Beat ATS Filters</h2>
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Features</span>
+        <h2 class="text-3xl sm:text-4xl font-black text-slate-900 mt-2">Everything you need to get shortlisted</h2>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        <div class="bg-white border border-green-200 rounded-2xl p-6 shadow-sm">
-          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-4"><i class="fa-solid fa-file-import"></i></div>
-          <h3 class="font-extrabold text-emerald-950 mb-1.5">Smart 2–3 Page Auto-Fill</h3>
-          <p class="text-xs text-emerald-800/85 leading-relaxed">Reads PDF, DOCX &amp; TXT client-side, strips page footers, creates custom ATS sections (Publications, Awards, Patents), and highlights missing fields in amber.</p>
+        <div class="rc-saas-card rounded-2xl p-6">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-4"><i class="fa-solid fa-file-import"></i></div>
+          <h3 class="font-bold text-slate-900 mb-1.5">2–3 Page PDF, DOCX &amp; OCR Parser</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">Splits 2-column PDFs cleanly, runs browser OCR on scanned images, reads embedded links, and highlights missing fields in amber.</p>
         </div>
-        <div class="bg-white border border-green-200 rounded-2xl p-6 shadow-sm">
-          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-4"><i class="fa-solid fa-layer-group"></i></div>
-          <h3 class="font-extrabold text-emerald-950 mb-1.5">Categorized ATS Skills</h3>
-          <p class="text-xs text-emerald-800/85 leading-relaxed">Organize skills into <strong>Frontend, Backend, Databases, Core Concepts, Cloud &amp; Tools</strong> — with Add/Remove category controls and plain-text ATS formatting.</p>
+        <div class="rc-saas-card rounded-2xl p-6">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-4"><i class="fa-solid fa-magnifying-glass-chart"></i></div>
+          <h3 class="font-bold text-slate-900 mb-1.5">JD Keyword Matcher</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">Paste any Naukri, LinkedIn, or Internshala job description to uncover missing keywords and add them in one click.</p>
         </div>
-        <div class="bg-white border border-green-200 rounded-2xl p-6 shadow-sm">
-          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-4"><i class="fa-solid fa-bars-staggered"></i></div>
-          <h3 class="font-extrabold text-emerald-950 mb-1.5">Smart Section Control</h3>
-          <p class="text-xs text-emerald-800/85 leading-relaxed">Drag &amp; drop to reorder sections, rename any heading inline, swap two sections in one click, or hide/show any standard or custom block.</p>
+        <div class="rc-saas-card rounded-2xl p-6">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-4"><i class="fa-solid fa-bars-staggered"></i></div>
+          <h3 class="font-bold text-slate-900 mb-1.5">Drag &amp; Drop Section Control</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">Reorder sections, rename headings inline, group skills by category, swap layouts, and add unlimited custom sections.</p>
         </div>
-        <div class="bg-white border border-green-200 rounded-2xl p-6 shadow-sm">
-          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-4"><i class="fa-solid fa-link"></i></div>
-          <h3 class="font-extrabold text-emerald-950 mb-1.5">Selectable PDF + Clickable Links</h3>
-          <p class="text-xs text-emerald-800/85 leading-relaxed">Native vector PDF export ensures recruiters can highlight/copy text and directly click your Email, Phone, LinkedIn, GitHub, Portfolio, and Project links.</p>
+        <div class="rc-saas-card rounded-2xl p-6">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-4"><i class="fa-solid fa-link"></i></div>
+          <h3 class="font-bold text-slate-900 mb-1.5">Selectable PDF + Clickable Links</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">Native vector PDF export with real hyperlinks for Email, Phone, LinkedIn, GitHub, Portfolio, and Certifications.</p>
         </div>
-        <div class="bg-white border border-green-200 rounded-2xl p-6 shadow-sm">
-          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-4"><i class="fa-solid fa-spell-check"></i></div>
-          <h3 class="font-extrabold text-emerald-950 mb-1.5">Built-in Spell Checker</h3>
-          <p class="text-xs text-emerald-800/85 leading-relaxed">Catches 378+ common resume typos, email domain slips (<code>gmial.com</code>), repeated words, and double spaces with 1-click <strong>Fix All</strong>.</p>
+        <div class="rc-saas-card rounded-2xl p-6">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-4"><i class="fa-solid fa-spell-check"></i></div>
+          <h3 class="font-bold text-slate-900 mb-1.5">Smart Spell Checker</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">Detects 378+ typos &amp; email slips (<code>gmial.com</code>) while respecting Indian college &amp; place names (like <em>Budge Budge</em>).</p>
         </div>
-        <div class="bg-white border border-green-200 rounded-2xl p-6 shadow-sm">
-          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-4"><i class="fa-solid fa-shield-halved"></i></div>
-          <h3 class="font-extrabold text-emerald-950 mb-1.5">Access Tokens &amp; Protection</h3>
-          <p class="text-xs text-emerald-800/85 leading-relaxed">Watermark &amp; blur shield protect unpaid previews, while Admin Dashboard issues 1-resume access tokens with expiry dates and usage limits.</p>
+        <div class="rc-saas-card rounded-2xl p-6">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center mb-4"><i class="fa-solid fa-rotate-left"></i></div>
+          <h3 class="font-bold text-slate-900 mb-1.5">Undo/Redo, Backup &amp; Privacy</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">Edit fearlessly with <code>Ctrl+Z</code> / <code>Ctrl+Y</code>, export JSON backups, and keep resume files 100% inside your browser.</p>
         </div>
       </div>
     </div>
   </section>
 
   <!-- ==================== HOW IT WORKS ==================== -->
-  <section id="how-it-works" class="py-16 sm:py-20 bg-white rc-grid-dots border-b border-green-200">
+  <section id="how-it-works" class="py-16 sm:py-20 bg-slate-50 rc-grid-dots border-b border-slate-200">
     <div class="max-w-6xl mx-auto px-4 sm:px-6">
       <div class="text-center max-w-2xl mx-auto mb-12">
-        <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Simple 3-Step Workflow</span>
-        <h2 class="text-3xl sm:text-4xl font-black text-emerald-950 mt-2">From Old Resume to Interview-Ready PDF</h2>
-        <p class="text-sm sm:text-base text-emerald-800/80 mt-2">Zero formatting headaches. No messy Word tables. Everything runs cleanly inside your browser.</p>
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">How It Works</span>
+        <h2 class="text-3xl sm:text-4xl font-black text-slate-900 mt-2">From old CV to interview-ready PDF</h2>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="bg-white border border-green-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition">
-          <div class="w-11 h-11 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-700 flex items-center justify-center font-black text-base mb-4">1</div>
-          <h3 class="text-base font-extrabold text-emerald-950 mb-2">Upload or Start with a Preset</h3>
-          <p class="text-sm text-emerald-800/85 leading-relaxed">Drag-and-drop your <strong>.PDF, .DOCX, or .TXT</strong> (even 2–3 pages) to auto-fill every section, or pick one of 8 industry presets with sample data.</p>
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-black text-sm mb-4">01</div>
+          <h3 class="text-base font-bold text-slate-900 mb-2">Upload or pick a preset</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">Drop your <strong>.PDF, .DOCX, .TXT, or image</strong> to auto-fill every section, or start from 9 filled presets (incl. General).</p>
         </div>
-
-        <div class="bg-white border border-green-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition">
-          <div class="w-11 h-11 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-700 flex items-center justify-center font-black text-base mb-4">2</div>
-          <h3 class="text-base font-extrabold text-emerald-950 mb-2">Customize &amp; Rearrange Sections</h3>
-          <p class="text-sm text-emerald-800/85 leading-relaxed">Group skills cleanly (<strong>Frontend, Backend, DB, Tools</strong>), drag-and-drop or rename sections, fix spelling typos, and switch between 8 layouts live.</p>
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-black text-sm mb-4">02</div>
+          <h3 class="text-base font-bold text-slate-900 mb-2">Optimize for ATS</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">Check live ATS score, match target job keywords, enhance weak bullets, fix typos, and preview raw bot text.</p>
         </div>
-
-        <div class="bg-white border border-green-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition">
-          <div class="w-11 h-11 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-700 flex items-center justify-center font-black text-base mb-4">3</div>
-          <h3 class="text-base font-extrabold text-emerald-950 mb-2">Download Clickable Vector PDF</h3>
-          <p class="text-sm text-emerald-800/85 leading-relaxed">Export a crisp 1-page or multi-page A4 PDF with <strong>selectable text</strong> and live clickable links for Email, Phone, LinkedIn, GitHub, and Projects.</p>
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-black text-sm mb-4">03</div>
+          <h3 class="text-base font-bold text-slate-900 mb-2">Export clean A4 PDF</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">Download a crisp 1-page or multi-page vector A4 PDF with selectable text and live clickable links.</p>
         </div>
       </div>
     </div>
   </section>
 
   <!-- ==================== PRICING SECTION ==================== -->
-  <section id="pricing" class="py-16 sm:py-20 bg-green-50/70 border-b border-green-200">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+  <section id="pricing" class="py-16 sm:py-20 bg-white border-b border-slate-200 overflow-x-clip">
+    <div class="w-full max-w-[1140px] mx-auto px-4 sm:px-6 lg:px-8">
       <div class="text-center max-w-2xl mx-auto mb-12">
-        <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Simple &amp; Affordable</span>
-        <h2 class="text-3xl sm:text-4xl font-black text-emerald-950 mt-2">Pay Only For What You Need</h2>
-        <p class="text-sm sm:text-base text-emerald-800/80 mt-2">Design, import, edit &amp; preview completely free. Unlock clean, watermark-free selectable PDFs starting at just <strong>₹19</strong>.</p>
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Pricing</span>
+        <h2 class="text-3xl sm:text-4xl font-black text-slate-900 mt-2">Simple, prepaid plans</h2>
+        <p class="text-sm sm:text-base text-slate-600 mt-2">Design, import, and check ATS score free. Unlock watermark-free PDFs from <strong>₹19</strong> — zero auto-renewal.</p>
       </div>
 
-      <div id="lp-pricing-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5"></div>
+      <div id="lp-pricing-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full min-w-0"></div>
 
-      <div class="mt-7 flex flex-col items-center gap-3">
-        <div class="max-w-xl w-full sm:w-auto flex items-center justify-center gap-2.5 px-4 sm:px-5 py-3 rounded-xl bg-white border border-emerald-200 text-xs sm:text-[13px] font-medium text-emerald-800 shadow-sm text-center sm:text-left leading-relaxed">
-          <i class="fa-solid fa-ticket text-emerald-600 shrink-0 text-sm"></i>
-          <span>Have an Admin-issued Access Token? Apply it in <a href="builder.html?modal=auth" class="font-bold text-emerald-600 underline hover:text-emerald-700 whitespace-nowrap">Sign In</a> to unlock <strong>1 free resume PDF</strong>.</span>
+      <div class="mt-8 flex flex-col items-center gap-3">
+        <div class="max-w-xl w-full flex items-center justify-center gap-2.5 px-5 py-3 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-700 text-center">
+          <i class="fa-solid fa-ticket text-emerald-600 shrink-0"></i>
+          <span>Have an Access Token? Redeem it in <a href="builder.html?modal=auth" class="font-bold text-emerald-600 hover:underline">Sign In</a> for <strong>1 free resume PDF</strong>.</span>
         </div>
-        <div class="max-w-xl w-full flex flex-col sm:flex-row items-center justify-between gap-3 px-4 sm:px-5 py-3.5 rounded-xl bg-sky-50 border border-sky-200 text-xs sm:text-[13px] text-sky-950 shadow-sm">
+        <div class="max-w-xl w-full flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3.5 rounded-xl bg-sky-50 border border-sky-200 text-xs sm:text-sm text-slate-800">
           <div class="flex items-center gap-2.5 text-center sm:text-left">
             <span class="w-8 h-8 rounded-lg bg-sky-500 text-white flex items-center justify-center shrink-0"><i class="fa-brands fa-telegram text-base"></i></span>
-            <span><strong>Need a custom resume?</strong> Message us on Telegram for personalized resume design &amp; editing.</span>
+            <span><strong>Need a custom resume?</strong> Message us on Telegram for 1-on-1 design.</span>
           </div>
-          <a href="https://t.me/awsm34" target="_blank" rel="noopener noreferrer" class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold shadow transition">
-            <i class="fa-brands fa-telegram text-sm"></i> Contact @awsm34
+          <a href="https://t.me/awsm34" target="_blank" rel="noopener noreferrer" class="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition">
+            <i class="fa-brands fa-telegram"></i> @awsm34
           </a>
         </div>
       </div>
@@ -429,111 +456,134 @@
   </section>
 
   <!-- ==================== FAQ ACCORDION ==================== -->
-  <section id="faq" class="py-16 sm:py-20 bg-white border-b border-green-200">
+  <section id="faq" class="py-16 sm:py-20 bg-slate-50 border-b border-slate-200">
     <div class="max-w-3xl mx-auto px-4 sm:px-6">
       <div class="text-center mb-10">
-        <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Got Questions?</span>
-        <h2 class="text-3xl font-black text-emerald-950 mt-2">Frequently Asked Questions</h2>
+        <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">FAQ</span>
+        <h2 class="text-3xl font-black text-slate-900 mt-2">Frequently asked questions</h2>
       </div>
 
       <div class="space-y-3">
-        <details class="rc-faq-item bg-green-50/70 border border-green-200 rounded-xl p-4" open>
-          <summary class="flex items-center justify-between gap-3 text-sm font-bold text-emerald-950">
+        <details class="rc-faq-item bg-white border border-slate-200 rounded-xl p-5" open>
+          <summary class="flex items-center justify-between gap-3 text-sm font-bold text-slate-900">
             <span>Are downloaded PDFs text-selectable &amp; ATS-friendly?</span>
             <i class="fa-solid fa-plus rc-faq-icon text-emerald-600 text-xs shrink-0"></i>
           </summary>
-          <p class="text-xs text-emerald-800/85 mt-2.5 leading-relaxed">Yes! AwsmResume uses a native vector PDF engine (jsPDF), so every word is real selectable text — never a flat screenshot image. ATS parsers can extract your entire resume cleanly.</p>
+          <p class="text-sm text-slate-600 mt-2.5 leading-relaxed">Yes! AwsmResume uses a native vector PDF engine (jsPDF), so every word is real selectable text — never a flat screenshot image. ATS parsers can extract your entire resume cleanly.</p>
         </details>
 
-        <details class="rc-faq-item bg-green-50/70 border border-green-200 rounded-xl p-4">
-          <summary class="flex items-center justify-between gap-3 text-sm font-bold text-emerald-950">
+        <details class="rc-faq-item bg-white border border-slate-200 rounded-xl p-5">
+          <summary class="flex items-center justify-between gap-3 text-sm font-bold text-slate-900">
             <span>Will my Email, LinkedIn, GitHub &amp; Project links stay clickable?</span>
             <i class="fa-solid fa-plus rc-faq-icon text-emerald-600 text-xs shrink-0"></i>
           </summary>
-          <p class="text-xs text-emerald-800/85 mt-2.5 leading-relaxed">Yes! Every email (<code>mailto:</code>), phone (<code>tel:</code>), LinkedIn, GitHub, Portfolio, Project link, and Certification verification URL is embedded as a real clickable PDF hyperlink.</p>
+          <p class="text-sm text-slate-600 mt-2.5 leading-relaxed">Yes! Every email (<code>mailto:</code>), phone (<code>tel:</code>), LinkedIn, GitHub, Portfolio, Project link, and Certification verification URL is embedded as a real clickable PDF hyperlink.</p>
         </details>
 
-        <details class="rc-faq-item bg-green-50/70 border border-green-200 rounded-xl p-4">
-          <summary class="flex items-center justify-between gap-3 text-sm font-bold text-emerald-950">
+        <details class="rc-faq-item bg-white border border-slate-200 rounded-xl p-5">
+          <summary class="flex items-center justify-between gap-3 text-sm font-bold text-slate-900">
             <span>Does it support both 1-page and 2–3 page resumes?</span>
             <i class="fa-solid fa-plus rc-faq-icon text-emerald-600 text-xs shrink-0"></i>
           </summary>
-          <p class="text-xs text-emerald-800/85 mt-2.5 leading-relaxed">Yes. Toggle <strong>1-Page Auto-Fit</strong> for concise resumes, or switch to <strong>Multi-Page Mode</strong> (automatically enabled when importing 2–3 page resumes) with clean page-break guides.</p>
+          <p class="text-sm text-slate-600 mt-2.5 leading-relaxed">Yes. Toggle <strong>1-Page Auto-Fit</strong> for concise resumes, or switch to <strong>Multi-Page Mode</strong> (automatically enabled when importing 2–3 page resumes) with clean page-break guides.</p>
         </details>
 
-        <details class="rc-faq-item bg-green-50/70 border border-green-200 rounded-xl p-4">
-          <summary class="flex items-center justify-between gap-3 text-sm font-bold text-emerald-950">
+        <details class="rc-faq-item bg-white border border-slate-200 rounded-xl p-5">
+          <summary class="flex items-center justify-between gap-3 text-sm font-bold text-slate-900">
             <span>How do Access Tokens work?</span>
             <i class="fa-solid fa-plus rc-faq-icon text-emerald-600 text-xs shrink-0"></i>
           </summary>
-          <p class="text-xs text-emerald-800/85 mt-2.5 leading-relaxed">Admins can issue custom or auto-generated token codes with an expiry date and use limit. Each token strictly unlocks <strong>1 single resume PDF download</strong> once redeemed by a signed-in user.</p>
+          <p class="text-sm text-slate-600 mt-2.5 leading-relaxed">Admins can issue custom or auto-generated token codes with an expiry date and use limit. Each token strictly unlocks <strong>1 single resume PDF download</strong> once redeemed by a signed-in user.</p>
         </details>
 
-        <details class="rc-faq-item bg-green-50/70 border border-green-200 rounded-xl p-4">
-          <summary class="flex items-center justify-between gap-3 text-sm font-bold text-emerald-950">
+        <details class="rc-faq-item bg-white border border-slate-200 rounded-xl p-5">
+          <summary class="flex items-center justify-between gap-3 text-sm font-bold text-slate-900">
             <span>Is my uploaded resume data safe and private?</span>
             <i class="fa-solid fa-plus rc-faq-icon text-emerald-600 text-xs shrink-0"></i>
           </summary>
-          <p class="text-xs text-emerald-800/85 mt-2.5 leading-relaxed">All PDF/DOCX/TXT parsing, editing, spell checking, and PDF export happen <strong>100% inside your browser</strong> — your resume files are never uploaded to third-party servers in local mode.</p>
+          <p class="text-sm text-slate-600 mt-2.5 leading-relaxed">All PDF/DOCX/TXT/OCR parsing, editing, spell checking, and PDF export happen <strong>100% inside your browser</strong> — your resume files never leave your device.</p>
         </details>
       </div>
     </div>
   </section>
 
   <!-- ==================== FINAL CTA BANNER ==================== -->
-  <section class="py-16 bg-gradient-to-br from-emerald-600 to-green-600 text-white">
+  <section class="py-16 bg-gradient-to-br from-emerald-700 via-emerald-600 to-green-600 text-white">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center">
-      <h2 class="text-3xl sm:text-4xl font-black tracking-tight mb-3">Ready to Land Your Next Interview?</h2>
-      <p class="text-sm sm:text-base text-emerald-50 max-w-xl mx-auto mb-7">Choose a template, auto-fill your old resume in seconds, and export a crisp selectable A4 PDF today.</p>
+      <h2 class="text-3xl sm:text-4xl font-black mb-3">Ready to land your next interview?</h2>
+      <p class="text-sm sm:text-base text-emerald-50 max-w-xl mx-auto mb-8">Start free, test your resume against any job description, and export a crisp selectable A4 PDF in minutes.</p>
       <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
-        <a href="builder.html" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-white hover:bg-green-50 text-emerald-700 text-sm font-extrabold shadow-xl transition hover:-translate-y-0.5">
-          Start Building Now <i class="fa-solid fa-arrow-right ml-1.5"></i>
+        <a href="builder.html" class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 text-sm font-extrabold shadow-lg transition">
+          Start Building Free <i class="fa-solid fa-arrow-right ml-1.5"></i>
         </a>
-        <a href="builder.html?tab=import" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-emerald-700/60 hover:bg-emerald-700 border border-white/30 text-white text-sm font-bold transition">
-          Upload Old Resume
+        <a href="ats-checker.html" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-emerald-800/60 hover:bg-emerald-800 border border-white/25 text-white text-sm font-semibold transition">
+          Check ATS Score Free
         </a>
       </div>
     </div>
   </section>
 
-  <!-- ==================== FOOTER ==================== -->
-  <footer id="lp-footer" class="bg-emerald-950 text-emerald-100 border-t border-emerald-800/80">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <a href="index.html" class="hidden sm:flex items-center gap-2 shrink-0 hover:opacity-90 transition">
-        <div class="w-7 h-7 rounded-lg bg-emerald-500 flex items-center justify-center shrink-0">
-          <i class="fa-solid fa-file-signature text-white text-xs"></i>
+  <!-- ==================== CLEAN 4-COLUMN EMERALD FOOTER ==================== -->
+  <footer id="lp-footer" class="bg-emerald-950 text-emerald-100 border-t border-emerald-900">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-10">
+        <div>
+          <a href="index.html" class="flex items-center gap-2.5 mb-3">
+            <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center">
+              <i class="fa-solid fa-file-signature text-white text-xs"></i>
+            </div>
+            <span class="font-extrabold text-base text-white">AwsmResume</span>
+          </a>
+          <p class="text-xs text-emerald-200/80 leading-relaxed mb-4">Privacy-first ATS resume builder with smart PDF/DOCX/OCR parsing and native selectable vector PDF export.</p>
+          <div id="rc-lang-slot-home" class="w-44"></div>
         </div>
-        <span class="font-extrabold text-xs sm:text-sm text-white tracking-tight">AwsmResume</span>
-      </a>
 
-      <div class="flex items-center justify-center sm:justify-start gap-2.5 sm:gap-4 lg:gap-5 text-[11px] sm:text-xs font-medium text-emerald-200 min-w-0 overflow-x-auto rc-tabs-strip">
-        <a href="ats-checker.html" class="hover:text-white font-bold text-emerald-300 transition whitespace-nowrap">ATS Checker</a>
-        <a href="pages/privacy.html" class="hover:text-white transition whitespace-nowrap">Privacy</a>
-        <a href="pages/terms.html" class="hover:text-white transition whitespace-nowrap">Terms</a>
-        <a href="pages/refund.html" class="hover:text-white transition whitespace-nowrap">Refunds</a>
-        <a href="builder.html" class="hidden lg:inline hover:text-white transition whitespace-nowrap">Builder</a>
-        <a href="https://t.me/awsm34" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-600 hover:bg-sky-500 text-white font-bold transition whitespace-nowrap shrink-0"><i class="fa-brands fa-telegram"></i> <span class="hidden sm:inline">Custom Resume</span><span class="sm:hidden">Custom</span></a>
-        <a href="builder.html?modal=help" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold transition whitespace-nowrap shrink-0"><i class="fa-solid fa-life-ring text-emerald-300"></i> Help</a>
-        <button id="lp-btn-home-tour" type="button" title="Take Homepage Tour" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold transition whitespace-nowrap shrink-0"><i class="fa-solid fa-route text-emerald-200"></i> Tour</button>
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-3">Product</h4>
+          <ul class="space-y-2 text-xs text-emerald-200/90">
+            <li><a href="builder.html" class="hover:text-white transition">Resume Builder</a></li>
+            <li><a href="ats-checker.html" class="hover:text-white transition">Free ATS Checker</a></li>
+            <li><a href="#templates" class="hover:text-white transition">8 A4 Templates</a></li>
+            <li><a href="#pricing" class="hover:text-white transition">Pricing &amp; Tokens</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-3">Resources</h4>
+          <ul class="space-y-2 text-xs text-emerald-200/90">
+            <li><a href="#before-after" class="hover:text-white transition">Why ATS PDFs Win</a></li>
+            <li><a href="#how-it-works" class="hover:text-white transition">How It Works</a></li>
+            <li><a href="#faq" class="hover:text-white transition">FAQ</a></li>
+            <li><a href="builder.html?tab=import" class="hover:text-white transition">Import Old Resume</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-white mb-3">Support &amp; Legal</h4>
+          <ul class="space-y-2 text-xs text-emerald-200/90">
+            <li><a href="https://t.me/awsm34" target="_blank" rel="noopener noreferrer" class="hover:text-sky-300 transition inline-flex items-center gap-1.5"><i class="fa-brands fa-telegram text-sky-400"></i> Custom Resume (@awsm34)</a></li>
+            <li><a href="builder.html?modal=help" class="hover:text-white transition inline-flex items-center gap-1.5"><i class="fa-solid fa-life-ring text-emerald-400"></i> Help &amp; Support</a></li>
+            <li><a href="pages/privacy.html" class="hover:text-white transition">Privacy Policy</a></li>
+            <li><a href="pages/terms.html" class="hover:text-white transition">Terms of Service</a></li>
+            <li><a href="pages/refund.html" class="hover:text-white transition">Refund Policy</a></li>
+          </ul>
+        </div>
       </div>
 
-      <div class="flex items-center gap-2.5 shrink-0">
-        <div id="rc-lang-slot-home" class="hidden md:block w-32"></div>
-        <div class="hidden xl:block text-[11px] text-emerald-300/75 whitespace-nowrap">
-          © <span id="lp-year">2026</span> AwsmResume
-        </div>
+      <div class="pt-6 border-t border-emerald-900 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-emerald-300/75">
+        <div>© <span id="lp-year">2026</span> AwsmResume. All rights reserved.</div>
+        <div>Built for Indian &amp; International job seekers • 100% browser-private editing</div>
       </div>
     </div>
   </footer>
 
   <!-- Reuse core modules + Landing Page Controller -->
-  <script src="src/js/core/config.js?v=4.12"></script>
-  <script src="src/js/core/utils.js?v=4.12"></script>
-  <script src="src/js/data/departments.js?v=4.12"></script>
-  <script src="src/js/features/templates.js?v=4.12"></script>
-  <script src="src/js/features/tour.js?v=4.26"></script>
-  <script src="src/js/pages/landing.js?v=4.26"></script>
-  <script src="src/js/services/i18n.js?v=4.12" defer></script>
-  <script src="src/js/services/pwa.js?v=4.12" defer></script>
+  <script src="src/js/core/config.js?v=4.27"></script>
+  <script src="src/js/core/utils.js?v=4.27"></script>
+  <script src="src/js/data/departments.js?v=4.32"></script>
+  <script src="src/js/features/templates.js?v=4.27"></script>
+  <script src="src/js/pages/landing.js?v=4.33"></script>
+  <script src="src/js/services/i18n.js?v=4.27" defer></script>
+  <script src="src/js/services/pwa.js?v=4.33" defer></script>
 </body>
 </html>

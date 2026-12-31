@@ -115,29 +115,32 @@ font[style*="vertical-align"] {
   background: rgba(22, 163, 74, 0.75);
 }
 
-/* Form Input Controls */
+/* Form Input Controls — Crisp Modern SaaS Neutral + Emerald Focus */
 .rc-input, .rc-textarea, .rc-select {
   width: 100%;
   background-color: #ffffff;
-  border: 1px solid #86efac;
+  border: 1px solid #cbd5e1;
   border-radius: 0.6rem;
-  color: #064e3b;
-  font-size: 0.8rem;
-  padding: 0.5rem 0.7rem;
+  color: #0f172a;
+  font-size: 0.8125rem;
+  padding: 0.52rem 0.72rem;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
   outline: none;
 }
+.rc-input:hover, .rc-textarea:hover, .rc-select:hover {
+  border-color: #94a3b8;
+}
 .rc-input::placeholder, .rc-textarea::placeholder {
-  color: #6b7280;
+  color: #94a3b8;
 }
 .rc-input:focus, .rc-textarea:focus, .rc-select:focus {
-  border-color: #16a34a;
-  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2);
+  border-color: #059669;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
 }
 .rc-textarea {
   resize: vertical;
-  min-height: 74px;
-  line-height: 1.48;
+  min-height: 76px;
+  line-height: 1.5;
 }
 
 .rc-label {
@@ -146,9 +149,9 @@ font[style*="vertical-align"] {
   justify-content: space-between;
   font-size: 0.7rem;
   font-weight: 600;
-  color: #166534;
+  color: #334155;
   margin-bottom: 0.3rem;
-  letter-spacing: 0.015em;
+  letter-spacing: 0.01em;
 }
 
 /* Amber Unfilled Field Highlighting (Post Auto-Fill) */
@@ -215,8 +218,8 @@ font[style*="vertical-align"] {
  * ===================================================================== */
 
 #preview-canvas-bg {
-  background-color: #dcfce7;
-  background-image: radial-gradient(rgba(22, 163, 74, 0.22) 1px, transparent 1px);
+  background-color: #eef2f6;
+  background-image: radial-gradient(rgba(100, 116, 139, 0.22) 1px, transparent 1px);
   background-size: 18px 18px;
 }
 
@@ -592,10 +595,17 @@ font[style*="vertical-align"] {
 .rc-bullets {
   margin: 4px 0 0 0;
   padding-left: 16px;
+  list-style-type: disc;
+  list-style-position: outside;
   color: #334155;
 }
 .rc-bullets li {
   margin-bottom: 2.5px;
+  display: list-item;
+}
+.rc-bullets li::marker {
+  color: var(--rc-accent, #059669);
+  font-size: 0.95em;
 }
 .rc-bullets li:last-child {
   margin-bottom: 0;
@@ -620,6 +630,37 @@ font[style*="vertical-align"] {
 .rc-avatar-initials {
   font-weight: 800;
   letter-spacing: 0.04em;
+}
+.rc-avatar-empty {
+  cursor: pointer;
+}
+.rc-avatar-hint {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0.88;
+}
+/* Hide editor-only photo upload cue on homepage/template thumbnails and print */
+.rc-tpl-thumb-scaler .rc-avatar-hint,
+.rc-lp-thumb-scaler .rc-avatar-hint,
+.rc-hero-scaler .rc-avatar-hint {
+  display: none !important;
+}
+@media print {
+  .rc-avatar-hint { display: none !important; }
 }
 .rc-photo-circle { border-radius: 9999px; }
 .rc-photo-rounded { border-radius: 14px; }

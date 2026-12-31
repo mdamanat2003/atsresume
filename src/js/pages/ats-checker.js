@@ -157,8 +157,8 @@
     const cards = [
       { label: 'Skills Found', value: st.skillsCount, tone: st.skillsCount >= 6 ? 'text-emerald-700' : 'text-amber-700' },
       { label: 'Metric Bullets', value: st.metricBullets + '/' + Math.max(1, st.totalBullets), tone: st.metricBullets >= 2 ? 'text-emerald-700' : 'text-amber-700' },
-      { label: 'Weak Bullets', value: state.weakBullets.length, tone: state.weakBullets.length === 0 ? 'text-emerald-700' : 'text-amber-700' },
-      { label: 'Typos Found', value: state.typos.length, tone: state.typos.length === 0 ? 'text-emerald-700' : 'text-rose-700' },
+      { label: state.weakBullets.length === 1 ? 'Weak Bullet' : 'Weak Bullets', value: state.weakBullets.length, tone: state.weakBullets.length === 0 ? 'text-emerald-700' : 'text-amber-700' },
+      { label: state.typos.length === 1 ? 'Typo Found' : 'Typos Found', value: state.typos.length, tone: state.typos.length === 0 ? 'text-emerald-700' : 'text-rose-700' },
       { label: 'JD Match', value: jdStat, tone: state.jdMatch ? (state.jdMatch.matchPct >= 70 ? 'text-emerald-700' : 'text-amber-700') : 'text-slate-600' }
     ];
     els.statsStrip.innerHTML = cards.map(function (c) {

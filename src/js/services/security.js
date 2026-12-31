@@ -19,15 +19,15 @@
   let blurActive = false;
 
   function buildWatermarkSvg(labelText) {
-    const safe = String(labelText || 'AWSMRESUME • PREVIEW ONLY')
+    const safe = String(labelText || 'AWSMRESUME PREVIEW')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
     const svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" width="340" height="220" viewBox="0 0 340 220">' +
-        '<g transform="rotate(-28 170 110)">' +
-          '<text x="170" y="96" text-anchor="middle" fill="rgba(6,78,59,0.12)" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="800" letter-spacing="1.6">' + safe + '</text>' +
-          '<text x="170" y="118" text-anchor="middle" fill="rgba(22,163,74,0.14)" font-family="Inter,Arial,sans-serif" font-size="10.5" font-weight="700" letter-spacing="2">UPGRADE TO DOWNLOAD CLEAN PDF</text>' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240" viewBox="0 0 360 240">' +
+        '<g transform="rotate(-26 180 120)">' +
+          '<text x="180" y="110" text-anchor="middle" fill="rgba(15,23,42,0.065)" font-family="Inter,Arial,sans-serif" font-size="13.5" font-weight="700" letter-spacing="1.8">' + safe + '</text>' +
+          '<text x="180" y="130" text-anchor="middle" fill="rgba(5,150,105,0.075)" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="600" letter-spacing="2.2">UPGRADE FOR CLEAN PDF</text>' +
         '</g>' +
       '</svg>';
     return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
@@ -60,7 +60,7 @@
 
     if (wmOverlay) {
       if (locked && settings.watermarkEnabled) {
-        const tag = user ? ('PREVIEW • ' + user.email.toUpperCase()) : 'AWSMRESUME • UNPAID PREVIEW';
+        const tag = user ? ('PREVIEW • ' + user.email.toUpperCase()) : 'AWSMRESUME PREVIEW';
         wmOverlay.style.backgroundImage = buildWatermarkSvg(tag);
         wmOverlay.classList.remove('hidden');
       } else {
@@ -78,11 +78,11 @@
 
     if (statusChip) {
       if (!locked) {
-        statusChip.innerHTML = '<i class="fa-solid fa-lock-open text-emerald-600"></i><span class="text-emerald-800">Clean PDF Unlocked</span>';
-        statusChip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-100 border border-emerald-300';
+        statusChip.innerHTML = '<i class="fa-solid fa-lock-open text-emerald-600 text-[10px]"></i><span class="text-emerald-800">Clean PDF Unlocked</span>';
+        statusChip.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 border border-emerald-200';
       } else {
-        statusChip.innerHTML = '<i class="fa-solid fa-shield-halved text-amber-600"></i><span class="text-amber-800">Protected Preview</span>';
-        statusChip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-100 border border-amber-300';
+        statusChip.innerHTML = '<i class="fa-solid fa-lock text-slate-400 text-[10px]"></i><span class="text-slate-600">Protected Preview</span>';
+        statusChip.className = 'hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 border border-slate-200';
       }
     }
   }

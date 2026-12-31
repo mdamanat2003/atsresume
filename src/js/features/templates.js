@@ -180,8 +180,9 @@
     const initials = u.getInitials(p.fullName);
     const bg = darkBg ? 'rgba(255,255,255,0.14)' : accent;
     const fg = '#ffffff';
-    return '<div class="rc-avatar rc-avatar-initials ' + shapeClass + '" style="' + style + 'background:' + bg + ';color:' + fg + ';border-color:' + (darkBg ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.5)') + ';font-size:' + Math.round(sizePx * 0.34) + 'px;">' +
-      u.escapeHtml(initials) +
+    return '<div class="rc-avatar rc-avatar-initials rc-avatar-empty ' + shapeClass + '" title="Click to upload profile photo" style="' + style + 'background:' + bg + ';color:' + fg + ';border-color:' + (darkBg ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.5)') + ';font-size:' + Math.round(sizePx * 0.34) + 'px;position:relative;">' +
+      '<span>' + u.escapeHtml(initials) + '</span>' +
+      '<span class="rc-avatar-hint" aria-hidden="true"><i class="fa-solid fa-camera"></i> Photo</span>' +
     '</div>';
   }
 

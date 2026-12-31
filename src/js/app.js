@@ -70,8 +70,88 @@
     }
   }
 
+  // ---------- Undo / Redo History (30 snapshots, debounced) ----------
+  const history = {
+    undo: [],
+    redo: [],
+    lastSnap: '',
+    timer: null,
+    applying: false
+  };
+
+  function updateHistoryButtons() {
+    const uBtn = document.getElementById('btn-undo');
+    const rBtn = document.getElementById('btn-redo');
+    if (uBtn) uBtn.disabled = history.undo.length === 0;
+    if (rBtn) rBtn.disabled = history.redo.length === 0;
+  }
+
+  function recordHistorySnapshot() {
+    if (history.applying || !state.resume) return;
+    let snap = '';
+    try { snap = JSON.stringify(state.resume); } catch (e) { return; }
+    if (!history.lastSnap) {
+      history.lastSnap = snap;
+      updateHistoryButtons();
+      return;
+    }
+    if (snap === history.lastSnap) return;
+    history.undo.push(history.lastSnap);
+    if (history.undo.length > 30) history.undo.shift();
+    history.redo = [];
+    history.lastSnap = snap;
+    updateHistoryButtons();
+  }
+
+  function undoResume() {
+    if (!history.undo.length) return;
+    history.applying = true;
+    history.redo.push(history.lastSnap);
+    const prev = history.undo.pop();
+    history.lastSnap = prev;
+    state.resume = JSON.parse(prev);
+    u.safeStorageSet(cfg.STORAGE_KEYS.RESUME_DATA, state.resume);
+    renderContentTab();
+    renderPreview();
+    history.applying = false;
+    updateHistoryButtons();
+    u.toast('Undid last change', 'info', 1400);
+  }
+
+  function redoResume() {
+    if (!history.redo.length) return;
+    history.applying = true;
+    history.undo.push(history.lastSnap);
+    const next = history.redo.pop();
+    history.lastSnap = next;
+    state.resume = JSON.parse(next);
+    u.safeStorageSet(cfg.STORAGE_KEYS.RESUME_DATA, state.resume);
+    renderContentTab();
+    renderPreview();
+    history.applying = false;
+    updateHistoryButtons();
+    u.toast('Redid change', 'info', 1400);
+  }
+
+  function updateStrengthBar() {
+    if (!ats || typeof ats.computeChecklistAndScore !== 'function' || !state.resume) return;
+    const fill = document.getElementById('resume-strength-fill');
+    const pct = document.getElementById('resume-strength-pct');
+    if (!fill || !pct) return;
+    const sc = ats.computeChecklistAndScore(state.resume).score;
+    fill.style.width = sc + '%';
+    fill.className = 'h-full rounded-full transition-all duration-300 ' +
+      (sc >= 80 ? 'bg-emerald-600' : (sc >= 55 ? 'bg-amber-500' : 'bg-rose-500'));
+    pct.textContent = sc + '%';
+  }
+
   function saveResume() {
     u.safeStorageSet(cfg.STORAGE_KEYS.RESUME_DATA, state.resume);
+    if (!history.applying) {
+      if (history.timer) clearTimeout(history.timer);
+      history.timer = setTimeout(recordHistorySnapshot, 320);
+    }
+    updateStrengthBar();
   }
 
   function saveDesign() {
@@ -135,6 +215,7 @@
     applyZoom();
     updateSpellBadge();
     updateAtsBadge();
+    updateStrengthBar();
     if (state.rawAtsView) renderRawAtsPane();
   }
 
@@ -2543,13 +2624,26 @@
     const txt = document.getElementById('ats-score-badge-text');
     if (!btn || !txt) return;
     const rep = ats.computeChecklistAndScore(state.resume);
-    txt.textContent = 'ATS ' + rep.score + '%';
-    if (rep.score >= 75) {
-      btn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition shrink-0';
-    } else if (rep.score >= 50) {
-      btn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 transition shrink-0';
+    const tpl = tpls.getById(state.design.templateId);
+    const isPhotoTpl = Boolean(tpl && tpl.hasPhoto);
+
+    // Honest ATS labeling: literal "ATS XX%" only on single-column ATS No-Photo layouts
+    if (isPhotoTpl) {
+      txt.textContent = 'Score ' + rep.score + '%';
+      btn.title = 'Content score: ' + rep.score + '% — Photo/2-column templates vary across ATS parsers. Switch to an ATS No-Photo template for maximum parser accuracy.';
     } else {
-      btn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-300 hover:bg-rose-200 transition shrink-0';
+      txt.textContent = 'ATS ' + rep.score + '%';
+      btn.title = 'ATS-friendly single-column layout — Content score: ' + rep.score + '%';
+    }
+
+    if (rep.score >= 75) {
+      btn.className = isPhotoTpl
+        ? 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 transition shrink-0 whitespace-nowrap'
+        : 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition shrink-0 whitespace-nowrap';
+    } else if (rep.score >= 50) {
+      btn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition shrink-0 whitespace-nowrap';
+    } else {
+      btn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 transition shrink-0 whitespace-nowrap';
     }
   }
 
@@ -3197,33 +3291,71 @@
       });
     }
 
-    // Mobile switcher
+    // Bulletproof mobile switcher (event delegation + explicit !important display when switcher is visible)
+    const mSwitcher = document.getElementById('mobile-view-switcher');
     const mEditor = document.getElementById('mobile-tab-editor');
     const mPreview = document.getElementById('mobile-tab-preview');
     const editorPane = document.getElementById('editor-pane');
     const previewPane = document.getElementById('preview-pane');
-    if (mEditor && mPreview) {
-      mEditor.addEventListener('click', function () {
+    function setMobilePane(mode) {
+      if (!editorPane || !previewPane || !mEditor || !mPreview) return;
+      state.mobileView = mode;
+      const isMobileMode = mSwitcher ? (global.getComputedStyle(mSwitcher).display !== 'none') : (global.innerWidth < 1024);
+      if (!isMobileMode) {
+        editorPane.style.removeProperty('display');
+        previewPane.style.removeProperty('display');
         editorPane.classList.remove('hidden');
-        editorPane.classList.add('flex');
-        previewPane.classList.add('hidden');
-        previewPane.classList.remove('flex');
-        mEditor.className = 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5';
-        mPreview.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-green-100/80 flex items-center justify-center gap-1.5';
-      });
-      mPreview.addEventListener('click', function () {
-        editorPane.classList.add('hidden');
-        editorPane.classList.remove('flex');
         previewPane.classList.remove('hidden');
         previewPane.classList.add('flex');
-        mPreview.className = 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5';
-        mEditor.className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-green-100/80 flex items-center justify-center gap-1.5';
+        return;
+      }
+      const showPrev = mode === 'preview';
+      if (showPrev) {
+        editorPane.classList.add('hidden');
+        editorPane.classList.remove('flex');
+        editorPane.style.setProperty('display', 'none', 'important');
+        previewPane.classList.remove('hidden');
+        previewPane.classList.add('flex');
+        previewPane.style.setProperty('display', 'flex', 'important');
+        mPreview.setAttribute('aria-selected', 'true');
+        mEditor.setAttribute('aria-selected', 'false');
+        mPreview.className = 'flex-1 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5 cursor-pointer';
+        mEditor.className = 'flex-1 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 flex items-center justify-center gap-1.5 cursor-pointer';
         state.zoomMode = 'fit';
         applyZoom();
         requestAnimationFrame(applyZoom);
-        setTimeout(applyZoom, 60);
-      });
+        setTimeout(applyZoom, 80);
+      } else {
+        editorPane.classList.remove('hidden');
+        editorPane.classList.add('flex');
+        editorPane.style.setProperty('display', 'flex', 'important');
+        previewPane.classList.add('hidden');
+        previewPane.classList.remove('flex');
+        previewPane.style.setProperty('display', 'none', 'important');
+        mEditor.setAttribute('aria-selected', 'true');
+        mPreview.setAttribute('aria-selected', 'false');
+        mEditor.className = 'flex-1 py-2 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5 cursor-pointer';
+        mPreview.className = 'flex-1 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:text-slate-900 bg-slate-100 flex items-center justify-center gap-1.5 cursor-pointer';
+      }
     }
+    global.RC.setMobilePane = setMobilePane;
+    document.addEventListener('click', function (e) {
+      if (!e.target || !e.target.closest) return;
+      if (e.target.closest('#mobile-tab-preview')) {
+        e.preventDefault();
+        setMobilePane('preview');
+      } else if (e.target.closest('#mobile-tab-editor')) {
+        e.preventDefault();
+        setMobilePane('editor');
+      }
+    });
+    global.addEventListener('resize', function () {
+      const isMobileNow = mSwitcher ? (global.getComputedStyle(mSwitcher).display !== 'none') : (global.innerWidth < 1024);
+      if (!isMobileNow && editorPane && previewPane) {
+        editorPane.style.removeProperty('display');
+        previewPane.style.removeProperty('display');
+      }
+    });
 
     const resetOrderBtn = document.getElementById('btn-reset-section-order');
     if (resetOrderBtn) {
@@ -3323,12 +3455,39 @@
     document.getElementById('util-export-zip').addEventListener('click', exportSourceZip);
     const utilHelp = document.getElementById('util-open-help');
     if (utilHelp) utilHelp.addEventListener('click', function () { openHelpModal(''); });
-    const utilTour = document.getElementById('util-start-tour');
-    if (utilTour && global.RC.tour) {
-      utilTour.addEventListener('click', function () {
-        global.RC.tour.start({ mandatory: false, hooks: getTourHooks() });
+    const strengthBtn = document.getElementById('resume-strength-bar');
+    if (strengthBtn) {
+      strengthBtn.addEventListener('click', function () { openAtsSuiteModal('checklist'); });
+    }
+    const undoBtn = document.getElementById('btn-undo');
+    if (undoBtn) undoBtn.addEventListener('click', undoResume);
+    const redoBtn = document.getElementById('btn-redo');
+    if (redoBtn) redoBtn.addEventListener('click', redoResume);
+    // Allow clicking the no-photo avatar camera hint in preview to jump straight to Design & Photo
+    const previewRoot = document.getElementById('resume-preview-root');
+    if (previewRoot) {
+      previewRoot.addEventListener('click', function (e) {
+        if (e.target && e.target.closest && e.target.closest('.rc-avatar-empty')) {
+          switchTab('design');
+          u.toast('Upload your profile photo under Design & Photo!', 'info', 2600);
+        }
       });
     }
+    document.addEventListener('keydown', function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+      // Let native browser undo handle focused text typing; trigger global undo/redo outside inputs or on Shift+Z/Y
+      if (e.key.toLowerCase() === 'y' && tag !== 'input' && tag !== 'textarea') {
+        e.preventDefault();
+        redoResume();
+      } else if (e.key.toLowerCase() === 'z' && e.shiftKey && tag !== 'input' && tag !== 'textarea') {
+        e.preventDefault();
+        redoResume();
+      } else if (e.key.toLowerCase() === 'z' && !e.shiftKey && tag !== 'input' && tag !== 'textarea') {
+        e.preventDefault();
+        undoResume();
+      }
+    });
     document.getElementById('util-clear-all').addEventListener('click', function () {
       document.getElementById('clear-modal').classList.remove('hidden');
     });
@@ -3538,31 +3697,6 @@
     } catch (err) {}
   }
 
-  function getTourHooks() {
-    return {
-      switchTab: function (tab) { switchTab(tab); },
-      switchPane: function (pane) {
-        if (global.innerWidth >= 1024) return;
-        const ed = document.getElementById('editor-pane');
-        const pr = document.getElementById('preview-pane');
-        const tabEd = document.getElementById('mobile-tab-editor');
-        const tabPr = document.getElementById('mobile-tab-preview');
-        const showPreview = pane === 'preview';
-        if (ed) ed.classList.toggle('hidden', showPreview);
-        if (pr) pr.classList.toggle('hidden', !showPreview);
-        if (pr) pr.classList.toggle('flex', showPreview);
-        if (tabEd && tabPr) {
-          tabEd.className = !showPreview
-            ? 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5'
-            : 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-green-100/80 flex items-center justify-center gap-1.5';
-          tabPr.className = showPreview
-            ? 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5'
-            : 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-green-100/80 flex items-center justify-center gap-1.5';
-        }
-      }
-    };
-  }
-
   function init() {
     loadInitialState();
     applyQueryParams();
@@ -3574,11 +3708,8 @@
       switchTab('content');
     }
     renderPreview();
-    // First-time mandatory guided tour (skipped only when user opened an explicit modal/ats-checker flow)
-    const qs = new URLSearchParams(global.location ? global.location.search : '');
-    if (global.RC.tour && !qs.get('modal') && qs.get('from') !== 'ats-checker') {
-      setTimeout(function () { global.RC.tour.maybeAutoStart(getTourHooks()); }, 350);
-    }
+    recordHistorySnapshot();
+    updateStrengthBar();
   }
 
   global.RC.app = {

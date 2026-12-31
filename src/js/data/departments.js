@@ -924,8 +924,8 @@
     },
     {
       id: 'fresher',
-      name: 'Fresher / General / All-Purpose',
-      shortName: 'Fresher / General',
+      name: 'Fresher / Entry-Level',
+      shortName: 'Fresher',
       icon: 'fa-sparkles',
       accent: '#0d9488',
       labels: {
@@ -1028,6 +1028,120 @@
             items: [
               'Placement Cell Student Coordinator managing 15+ recruiter drives.',
               'Volunteer tutor at TeachForAll Weekend Literacy Club (2024–2025).'
+            ]
+          }
+        ]
+      }
+    },
+    {
+      id: 'general',
+      name: 'General / All-Purpose',
+      shortName: 'General',
+      icon: 'fa-file-lines',
+      accent: '#059669',
+      labels: {
+        summary: 'Professional Summary',
+        skills: 'Key Skills',
+        experience: 'Work Experience',
+        education: 'Education',
+        projects: 'Projects & Highlights',
+        certifications: 'Certifications & Training',
+        languages: 'Languages'
+      },
+      placeholders: {
+        fullName: 'Your Full Name',
+        jobTitle: 'Your Target Job Title',
+        summary: 'Write 2–3 simple lines about your background, strengths, and the type of role you are looking for...',
+        expTitle: 'Job Title / Role',
+        expCompany: 'Company / Organization Name',
+        projName: 'Project or Achievement Title',
+        projTech: 'Tools or Skills Used (Optional)',
+        certName: 'Certificate or Course Name',
+        certIssuer: 'Issuing Organization'
+      },
+      skillChips: [
+        'Communication', 'Teamwork', 'Time Management', 'Problem Solving',
+        'MS Office', 'Excel Basics', 'Customer Service', 'Organization',
+        'Attention to Detail', 'Adaptability', 'Record Keeping', 'Multitasking',
+        'Leadership', 'Planning'
+      ],
+      skillCategories: ['Core Skills', 'Office & Tools', 'Soft Skills', 'Other Strengths'],
+      sample: {
+        department: 'general',
+        personal: {
+          fullName: 'Your Full Name',
+          jobTitle: 'Target Job Title',
+          email: 'your.email@example.com',
+          phone: '+91 98765 43210',
+          location: 'City, State, India',
+          linkedin: '',
+          github: '',
+          portfolio: '',
+          photo: '',
+          photoVisible: true,
+          photoShape: 'circle'
+        },
+        summary: 'Dedicated and reliable professional with strong communication, teamwork, and problem-solving skills. Looking to contribute consistent quality, quick learning, and positive energy to a supportive team and grow with the organization.',
+        skills: [
+          'Communication', 'Teamwork', 'Time Management', 'Problem Solving',
+          'MS Office (Word, Excel)', 'Customer Service', 'Attention to Detail',
+          'Adaptability', 'Record Keeping', 'Planning & Organization'
+        ],
+        experience: [
+          {
+            id: 'exp_gen_1',
+            title: 'Job Title / Role',
+            company: 'Company / Organization Name',
+            location: 'City, State',
+            dateRange: '2022 – Present',
+            bullets: [
+              'Handled daily responsibilities accurately and met team deadlines consistently.',
+              'Coordinated with colleagues and customers to resolve issues quickly and improve satisfaction.'
+            ]
+          }
+        ],
+        education: [
+          {
+            id: 'edu_gen_1',
+            degree: 'Degree / Diploma / High School',
+            institution: 'College / School Name',
+            location: 'City, State',
+            dateRange: '2019 – 2022',
+            grade: 'Score: XX% / CGPA'
+          }
+        ],
+        projects: [
+          {
+            id: 'prj_gen_1',
+            title: 'Key Achievement / Project Title',
+            tech: '',
+            date: '2024',
+            link: '',
+            description: 'Briefly describe an achievement, initiative, or activity you are proud of and the result it delivered.'
+          }
+        ],
+        certifications: [
+          {
+            id: 'cert_gen_1',
+            name: 'Certificate / Training Name',
+            issuer: 'Organization / Institute Name',
+            year: '2024',
+            credential: '',
+            note: ''
+          }
+        ],
+        languages: [
+          { id: 'lang_gen_1', name: 'English', level: 'Professional' },
+          { id: 'lang_gen_2', name: 'Hindi', level: 'Native' }
+        ],
+        customSections: [
+          {
+            id: 'cs_gen_1',
+            title: 'Additional Information',
+            visible: true,
+            items: [
+              'Available to join immediately; comfortable working independently or in a team.',
+              'I hereby declare that the information provided above is true to the best of my knowledge.'
             ]
           }
         ]

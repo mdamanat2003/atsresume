@@ -60,8 +60,10 @@
     el.id = 'rc-install-banner';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-label', 'Install AwsmResume App');
+    const isDesktop = window.innerWidth >= 768;
     el.style.cssText =
-      'position:fixed;left:12px;right:12px;bottom:12px;z-index:55;max-width:440px;margin:0 auto;' +
+      'position:fixed;bottom:14px;z-index:55;max-width:' + (isDesktop ? '350px' : '440px') + ';' +
+      (isDesktop ? 'right:16px;left:auto;' : 'left:12px;right:12px;margin:0 auto;') +
       'background:#ffffff;border:1.5px solid #86efac;border-radius:16px;' +
       'box-shadow:0 18px 45px rgba(6,78,59,0.24);padding:12px 14px;' +
       'display:flex;align-items:center;gap:12px;font-family:Inter,system-ui,sans-serif;' +
