@@ -1800,9 +1800,38 @@
   function handleBlockedExport() {
     const user = auth.getCurrentUser();
     if (!user) {
-      openAuthModal('signin', 'Sign in first to unlock clean, watermark-free A4 PDF downloads.');
+      openAuthModal('signin', 'Sign in free to claim 1 Free PDF download (with subtle AwsmResume footer) — or unlock clean PDFs from ₹19.');
     } else {
       openPricingModal();
+    }
+  }
+
+  function downloadFreeBrandedPdf() {
+    if (!auth.canUseFreeBrandedPdf()) {
+      handleBlockedExport();
+      return;
+    }
+    if (!(global.RC.pdf && global.RC.pdf.isAvailable())) {
+      u.toast('PDF engine is loading. Please try again in a moment.', 'warning');
+      return;
+    }
+    const filename = u.slugifyFilename(state.resume.personal.fullName || 'AwsmResume');
+    try {
+      const result = global.RC.pdf.generateAndSave(
+        state.design.templateId,
+        state.resume,
+        state.design,
+        filename,
+        { brandedFooter: true }
+      );
+      auth.recordFreeBrandedDownload();
+      updateAuthUI();
+      const modal = document.getElementById('pricing-modal');
+      if (modal) modal.classList.add('hidden');
+      const pgTxt = result.pages > 1 ? (' (' + result.pages + ' pages)') : ' (1 page)';
+      u.toast('Free PDF downloaded' + pgTxt + '! Remove the tiny footer anytime from ₹19.', 'success', 4800);
+    } catch (err) {
+      u.toast('PDF generation failed: ' + (err && err.message ? err.message : 'Please try again.'), 'error', 4500);
     }
   }
 
@@ -2554,12 +2583,30 @@
       '</div>';
     }).join('');
 
+    const freeReady = Boolean(auth.canUseFreeBrandedPdf && auth.canUseFreeBrandedPdf());
+    const freeUsedNote = (auth.getCurrentUser() && !auth.canDownloadPdf() && !freeReady)
+      ? '<div class="mb-3 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2"><i class="fa-solid fa-circle-info text-amber-600 shrink-0"></i><span>You’ve used your <strong>1 Free PDF</strong>. Unlock clean, unbranded PDFs with zero footer starting at <strong>₹19</strong>!</span></div>'
+      : '';
+    const freeCardHtml = freeReady
+      ? '<div class="mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 to-green-50 border-2 border-emerald-400 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+          '<div class="flex items-start gap-2.5">' +
+            '<span class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0"><i class="fa-solid fa-gift"></i></span>' +
+            '<div>' +
+              '<div class="text-xs sm:text-sm font-extrabold text-emerald-950">1 Free PDF Download Ready!</div>' +
+              '<div class="text-[11px] text-emerald-800">All 8 templates included, with a subtle <code>Built with AwsmResume</code> footer line. Upgrade below anytime to remove it.</div>' +
+            '</div>' +
+          '</div>' +
+          '<button type="button" id="btn-download-free-branded" class="shrink-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow transition whitespace-nowrap"><i class="fa-solid fa-download mr-1"></i> Download Free PDF</button>' +
+        '</div>'
+      : freeUsedNote;
+
     body.innerHTML =
+      freeCardHtml +
       '<div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3 mb-4 flex flex-col sm:flex-row sm:items-center gap-2.5">' +
         '<div class="flex items-center gap-2 text-xs font-bold text-emerald-900 shrink-0">' +
           '<i class="fa-solid fa-ticket text-emerald-600"></i>' +
           '<span>Have a Coupon / Token?</span>' +
-          '<span class="text-[10px] font-semibold text-emerald-700 bg-white border border-emerald-200 px-1.5 py-0.5 rounded-full">1 Resume Free</span>' +
+          '<span class="text-[10px] font-semibold text-emerald-700 bg-white border border-emerald-200 px-1.5 py-0.5 rounded-full">1 Clean PDF</span>' +
         '</div>' +
         '<div class="flex gap-2 flex-1">' +
           '<input id="pricing-token-input" class="rc-input font-mono uppercase text-xs py-1.5 flex-1" value="' + u.escapeHtml(state.pendingTokenCode || '') + '" placeholder="e.g. WELCOME-1PDF" />' +
@@ -2569,8 +2616,13 @@
       '</div>' +
       '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">' + cards + '</div>' +
       '<div class="mt-4 text-center text-[11px] text-emerald-600/80">' +
-        'Supports UPI QR (GPay, PhonePe, Paytm) • Admin verifies Payment ID &amp; unlocks your plan!' +
+        'Supports UPI QR (GPay, PhonePe, Paytm) • Admin verifies Payment ID &amp; unlocks clean unbranded PDFs!' +
       '</div>';
+
+    const freeBrandedBtn = document.getElementById('btn-download-free-branded');
+    if (freeBrandedBtn) {
+      freeBrandedBtn.addEventListener('click', downloadFreeBrandedPdf);
+    }
 
     const priceTokBtn = document.getElementById('btn-pricing-apply-token');
     if (priceTokBtn) {

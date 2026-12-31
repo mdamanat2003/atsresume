@@ -157,6 +157,37 @@
     return Number(user.credits || 0) > 0;
   }
 
+  const FREE_BRANDED_DEVICE_KEY = 'rc_free_branded_used_v1';
+
+  function hasUsedFreeBrandedOnDevice() {
+    try { return global.localStorage.getItem(FREE_BRANDED_DEVICE_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function canUseFreeBrandedPdf(user) {
+    const target = user !== undefined ? user : getCurrentUser();
+    if (!target) return false;
+    if (canDownloadPdf(target)) return false; // Paid/credit/admin get clean unbranded PDFs!
+    if (target.freeBrandedUsed) return false;
+    if (hasUsedFreeBrandedOnDevice()) return false;
+    return true;
+  }
+
+  function recordFreeBrandedDownload() {
+    const current = getCurrentUser();
+    if (!current) return;
+    try { global.localStorage.setItem(FREE_BRANDED_DEVICE_KEY, '1'); } catch (e) {}
+    const users = getUsers();
+    const idx = users.findIndex(function (usr) { return usr.id === current.id; });
+    if (idx === -1) return;
+    const user = users[idx];
+    user.freeBrandedUsed = true;
+    user.downloads = (Number(user.downloads) || 0) + 1;
+    saveUsers(users);
+    if (cloudReady()) {
+      global.RC.cloud.syncUserPatch(user.id, { freeBrandedUsed: true, downloads: user.downloads });
+    }
+  }
+
   function canDownloadPdf(user) {
     const target = user !== undefined ? user : getCurrentUser();
     if (!target) return false;
@@ -811,6 +842,8 @@
     isSubscriptionActive: isSubscriptionActive,
     hasCredits: hasCredits,
     canDownloadPdf: canDownloadPdf,
+    canUseFreeBrandedPdf: canUseFreeBrandedPdf,
+    recordFreeBrandedDownload: recordFreeBrandedDownload,
     isPreviewUnlocked: isPreviewUnlocked,
     isAdmin: isAdmin,
     getStatusLabel: getStatusLabel,

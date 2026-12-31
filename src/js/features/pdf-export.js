@@ -996,8 +996,29 @@
     return doc;
   }
 
-  function generateAndSave(templateId, resume, design, filename) {
+  function stampBrandedFooter(doc) {
+    const totalPages = doc.getNumberOfPages();
+    const label = 'Built with AwsmResume  |  awsmresume.vercel.app';
+    const url = 'https://awsmresume.vercel.app/';
+    for (let p = 1; p <= totalPages; p++) {
+      doc.setPage(p);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.8);
+      doc.setTextColor(100, 116, 139);
+      const w = doc.getTextWidth(label);
+      const x = (PAGE_W - w) / 2;
+      const y = PAGE_H - 4.2;
+      if (typeof doc.textWithLink === 'function') {
+        doc.textWithLink(label, x, y, { url: url });
+      } else {
+        doc.text(label, PAGE_W / 2, y, { align: 'center' });
+      }
+    }
+  }
+
+  function generateAndSave(templateId, resume, design, filename, options) {
     const autoFit = design.autoFitOnePage !== false;
+    const opts = options || {};
     let doc = null;
 
     if (autoFit) {
@@ -1011,6 +1032,11 @@
       doc = buildPdfDocument(templateId, resume, design, 1.0);
     }
 
+    // Option A: subtle clickable credit line for free branded download; zero branding for paid/token/admin!
+    if (opts.brandedFooter) {
+      stampBrandedFooter(doc);
+    }
+
     // Add PDF metadata (ATS-friendly document properties)
     const fullName = pdfText((resume.personal || {}).fullName || 'Resume');
     doc.setProperties({
@@ -1021,7 +1047,7 @@
     });
 
     doc.save(filename || 'Resume.pdf');
-    return { pages: doc.getNumberOfPages() };
+    return { pages: doc.getNumberOfPages(), branded: Boolean(opts.brandedFooter) };
   }
 
   global.RC.pdf = {
