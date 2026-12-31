@@ -74,17 +74,75 @@
         line = { y: it.y, parts: [] };
         linesMap.push(line);
       }
-      line.parts.push({ x: it.x, text: str });
+      line.parts.push({ x: it.x, w: typeof it.w === 'number' ? it.w : 0, text: str });
     }
     linesMap.sort(function (a, b) { return b.y - a.y; });
     return linesMap.map(function (l) {
       l.parts.sort(function (a, b) { return a.x - b.x; });
-      return l.parts.map(function (p) { return p.text; }).join(' ').replace(/\s+/g, ' ').trim();
+      let out = '';
+      let prevEnd = null;
+      let prevText = '';
+      for (let i = 0; i < l.parts.length; i++) {
+        const part = l.parts[i];
+        if (!out) {
+          out = part.text;
+        } else {
+          const gap = (prevEnd !== null) ? (part.x - prevEnd) : 99;
+          const isEmailJoin = (
+            (/^[a-zA-Z0-9._%+-]+$/.test(prevText) && /^@/.test(part.text) && gap <= 8) ||
+            (/@$/.test(prevText) && /^[a-zA-Z0-9.-]+/.test(part.text) && gap <= 8) ||
+            (/^\.[a-zA-Z]{2,}$/.test(part.text) && /@[a-zA-Z0-9.-]+$/.test(prevText) && gap <= 6)
+          );
+          const isTouching = prevEnd !== null && gap <= 1.8 && !/^[•|]/.test(part.text) && !/[•|]$/.test(prevText);
+          out += (isTouching || isEmailJoin) ? part.text : (' ' + part.text);
+        }
+        prevEnd = part.x + (part.w || 0);
+        prevText = part.text;
+      }
+      return out
+        .replace(/([a-zA-Z0-9._%+-]+)\s+@\s*([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '$1@$2')
+        .replace(/([a-zA-Z0-9._%+-]+)@\s+([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '$1@$2')
+        .replace(/\s+/g, ' ')
+        .trim();
     }).filter(Boolean);
+  }
+
+  function mergeCloseChunksForGutter(normItems) {
+    // Merge touching/same-word PDF spans (gap <= 10px) so a column gutter can never slice inside an email, URL, or phrase
+    const rows = [];
+    for (let i = 0; i < normItems.length; i++) {
+      const it = normItems[i];
+      let row = rows.find(function (r) { return Math.abs(r.y - it.y) <= 3.5; });
+      if (!row) {
+        row = { y: it.y, parts: [] };
+        rows.push(row);
+      }
+      row.parts.push(it);
+    }
+    const merged = [];
+    for (let r = 0; r < rows.length; r++) {
+      const parts = rows[r].parts.slice().sort(function (a, b) { return a.x - b.x; });
+      let cur = null;
+      for (let i = 0; i < parts.length; i++) {
+        const it = parts[i];
+        const end = it.x + it.w;
+        if (!cur) {
+          cur = { x: it.x, end: end, y: rows[r].y };
+        } else if (it.x - cur.end <= 10) {
+          cur.end = Math.max(cur.end, end);
+        } else {
+          merged.push({ x: cur.x, w: cur.end - cur.x, y: cur.y });
+          cur = { x: it.x, end: end, y: rows[r].y };
+        }
+      }
+      if (cur) merged.push({ x: cur.x, w: cur.end - cur.x, y: cur.y });
+    }
+    return merged;
   }
 
   function detectTwoColumnSplitX(normItems, pageWidth) {
     if (!normItems || normItems.length < 12 || !pageWidth) return 0;
+    const chunks = mergeCloseChunksForGutter(normItems);
     const minX = pageWidth * 0.24;
     const maxX = pageWidth * 0.56;
     const step = Math.max(4, pageWidth / 120);
@@ -97,11 +155,11 @@
       let rightCount = 0;
       let nearLeft = 0;
       let nearRight = 0;
-      for (let i = 0; i < normItems.length; i++) {
-        const it = normItems[i];
+      for (let i = 0; i < chunks.length; i++) {
+        const it = chunks[i];
         const end = it.x + it.w;
-        // True crossing: text item physically spans across x
-        if (it.x < x - 2 && end > x + 2) {
+        // True crossing: merged chunk physically spans across the gutter margin
+        if (it.x < x - 5 && end > x + 5) {
           crossings++;
         } else if (it.x + it.w * 0.5 < x) {
           leftCount++;
@@ -330,6 +388,32 @@
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         await page.render({ canvasContext: ctx, viewport: ocrVp }).promise;
         pageText = await ocrCanvasSmart(canvas, 'OCR page ' + pageNum + '/' + maxPages, onProgress);
+      }
+
+      // Extract embedded PDF hyperlink annotations on page 1 (catches mailto:/LinkedIn/GitHub even behind icons or broken CMap fonts!)
+      if (pageNum === 1 && typeof page.getAnnotations === 'function') {
+        try {
+          const annots = await page.getAnnotations();
+          const extraLinks = [];
+          (annots || []).forEach(function (a) {
+            const url = String((a && (a.url || a.unsafeUrl)) || '').trim();
+            if (!url) return;
+            if (/^mailto:/i.test(url)) {
+              const mail = url.replace(/^mailto:/i, '').split('?')[0].trim();
+              if (mail && pageText.toLowerCase().indexOf(mail.toLowerCase()) === -1) {
+                extraLinks.push(mail);
+              }
+            } else if (/linkedin\.com\/in\/|github\.com\//i.test(url)) {
+              const cleanUrl = url.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/+$/, '');
+              if (cleanUrl && pageText.toLowerCase().indexOf(cleanUrl.toLowerCase()) === -1) {
+                extraLinks.push(cleanUrl);
+              }
+            }
+          });
+          if (extraLinks.length) {
+            pageText = extraLinks.join('\n') + '\n' + pageText;
+          }
+        } catch (e) {}
       }
 
       if (pageText.trim()) pages.push(pageText);
@@ -650,26 +734,48 @@
     };
 
     const searchScope = headerLines.join('\n') + '\n' + fullText.slice(0, 600);
+    // Normalize unicode dashes & accidental spaces around slashes inside URLs
+    const normScope = searchScope
+      .replace(/[\u2010-\u2015\u2212]/g, '-')
+      .replace(/(linkedin\.com)\s*\/\s*(in)\s*\/\s*/gi, '$1/$2/')
+      .replace(/(github\.com)\s*\/\s*/gi, '$1/');
 
-    const emailMatch = searchScope.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-    if (emailMatch) p.email = emailMatch[0];
+    const emailRe = /([a-zA-Z0-9._%+-]+)\s*@\s*([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/;
+    const emailMatch = normScope.match(emailRe) || String(fullText || '').match(emailRe);
+    if (emailMatch) p.email = emailMatch[1] + '@' + emailMatch[2];
 
-    const phoneMatch = searchScope.match(/(?:\+?\d{1,3}[\s\-.]?)?(?:\(?\d{3,5}\)?[\s\-.]?)?\d{3,5}[\s\-.]?\d{4,5}/);
+    const phoneMatch = normScope.match(/(?:\+?\d{1,3}[\s\-.]?)?(?:\(?\d{3,5}\)?[\s\-.]?)?\d{3,5}[\s\-.]?\d{4,5}/);
     if (phoneMatch && phoneMatch[0].replace(/\D/g, '').length >= 10 && phoneMatch[0].replace(/\D/g, '').length <= 13) {
       p.phone = phoneMatch[0].trim();
     }
 
-    const liMatch = searchScope.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9\-_%]+/i);
+    const liRe = /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9\-_%]+/i;
+    const liMatch = normScope.match(liRe) || String(fullText || '').replace(/[\u2010-\u2015\u2212]/g, '-').match(liRe);
     if (liMatch) p.linkedin = liMatch[0];
 
-    const ghMatch = searchScope.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9\-_]+/i);
+    const ghRe = /(?:https?:\/\/)?(?:www\.)?github\.com\/[a-zA-Z0-9\-_]+/i;
+    const ghMatch = normScope.match(ghRe) || String(fullText || '').replace(/[\u2010-\u2015\u2212]/g, '-').match(ghRe);
     if (ghMatch) p.github = ghMatch[0];
 
-    const portMatches = searchScope.match(/(?:https?:\/\/)?[a-zA-Z0-9\-]+\.(?:dev|io|me|app|design|xyz|tech|portfolio|com|in)(?:\/[^\s|,)]*)?/gi) || [];
-    for (let i = 0; i < portMatches.length; i++) {
-      const m = portMatches[i];
-      if (/linkedin\.com|github\.com|gmail\.com|yahoo\.com|outlook\.com|hotmail\.com|icloud\.com|email/i.test(m)) continue;
-      if (p.email && p.email.indexOf(m) !== -1) continue;
+    // Strict Portfolio/Website extraction — NEVER match degree abbreviations like B.Tech, M.Tech, B.Com, M.Com, Node.js, etc.
+    const DEGREE_OR_TECH_FALSE_POS = /^(?:b|m|be|me|ba|ma|bca|mca|bsc|msc|btech|mtech|bcom|mcom|bpharm|mpharm|phd|node|react|next|vue|nuxt|express|angular|socket|asp|vb|d|e|i|vs|dr|mr|ms|prof|st|jr|sr)\.(?:tech|com|in|io|me|app|dev|js|net|org|xyz|ai)$/i;
+    const portRe = /\b((?:https?:\/\/|www\.)[a-zA-Z0-9\-]+(?:\.[a-zA-Z0-9\-]+)+|(?:[a-zA-Z0-9\-]{3,})\.(?:dev|io|me|app|design|xyz|tech|portfolio|com|in))(?:\/[^\s|,)]*)?\b/g;
+    const portCandidates = normScope.match(portRe) || [];
+    for (let i = 0; i < portCandidates.length; i++) {
+      const m = portCandidates[i].trim().replace(/[.,;:]+$/, '');
+      const hasProto = /^(?:https?:\/\/|www\.)/i.test(m);
+      const hostOnly = m.replace(/^https?:\/\/(?:www\.)?/i, '').split('/')[0];
+      if (!hasProto) {
+        // Bare domain must have lowercase TLD (rejects "B.Tech", "M.Com", "Node.JS"!)
+        const tld = hostOnly.split('.').pop() || '';
+        if (tld !== tld.toLowerCase()) continue;
+        // Require at least 3 chars before TLD for bare domains
+        const label = hostOnly.split('.')[0] || '';
+        if (label.length < 3) continue;
+      }
+      if (DEGREE_OR_TECH_FALSE_POS.test(hostOnly)) continue;
+      if (/linkedin\.com|github\.com|gmail\.com|yahoo\.com|outlook\.com|hotmail\.com|icloud\.com|email|protonmail\.com|rediffmail\.com/i.test(m)) continue;
+      if (p.email && p.email.toLowerCase().indexOf(hostOnly.toLowerCase()) !== -1) continue;
       p.portfolio = m;
       break;
     }
@@ -701,18 +807,28 @@
       }
     }
 
-    // Location heuristic (City, State or City, Country)
-    for (let i = 0; i < cleanHeaderLines.length; i++) {
-      const line = cleanHeaderLines[i];
-      const parts = line.split(/[|•·]/).map(function (s) { return s.trim(); });
+    // Location heuristic (supports "City, State", "City, Country", and "City, State, Country" even on the same line as email/phone!)
+    const locCandidates = cleanHeaderLines.concat(String(fullText || '').split('\n').slice(0, 6).map(function (l) { return l.trim(); }).filter(Boolean));
+    for (let i = 0; i < locCandidates.length; i++) {
+      // Strip known contact tokens (email, phone, URLs) so space-separated headers keep "Sheikhpura, Bihar, India" cleanly!
+      const cleanedLine = locCandidates[i]
+        .replace(/[a-zA-Z0-9._%+-]+\s*@\s*[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, ' | ')
+        .replace(/(?:https?:\/\/)?(?:www\.)?(?:linkedin|github)\.com\/[^\s|•·]+/gi, ' | ')
+        .replace(/(?:\+?\d{1,3}[\s\-.]?)?(?:\(?\d{3,5}\)?[\s\-.]?)?\d{3,5}[\s\-.]?\d{4,5}/g, ' | ');
+      const parts = cleanedLine.split(/[|•·]/).map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
       for (let j = 0; j < parts.length; j++) {
         const seg = parts[j];
-        if (!seg || seg.indexOf('@') !== -1 || /linkedin|github|http|\.com|\.dev|\.in/i.test(seg)) continue;
-        if (/\d{5,}/.test(seg)) continue;
-        if (/^[A-Za-z][A-Za-z\s.'-]+,\s*[A-Za-z][A-Za-z\s.'-]{1,24}$/.test(seg) && seg.length <= 45) {
-          p.location = seg;
-          break;
-        }
+        if (!seg || /http|\.com|\.dev|\.io|\.tech|\.in\b/i.test(seg) || /\d/.test(seg)) continue;
+        // Reject skill lists or sentences (max 3 comma-separated parts, each short)
+        const commaParts = seg.split(',').map(function (x) { return x.trim(); });
+        if (commaParts.length < 2 || commaParts.length > 3) continue;
+        const looksLikePlace = commaParts.every(function (cp) {
+          return /^[A-Za-z][A-Za-z.\s'-]{1,28}$/.test(cp) && cp.split(/\s+/).length <= 3;
+        });
+        if (!looksLikePlace || seg.length > 60) continue;
+        if (/\b(react|node|java|python|html|css|sql|git|docker|aws|excel|tally|seo|b\.?tech|m\.?tech|skills?)\b/i.test(seg)) continue;
+        p.location = commaParts.join(', ');
+        break;
       }
       if (p.location) break;
     }
@@ -1041,7 +1157,10 @@
       .replace(/\r\n/g, '\n')
       .replace(/\r/g, '\n')
       .replace(/\f/g, '\n\n---PAGE_BREAK---\n\n')
-      .replace(/\u00a0/g, ' ');
+      .replace(/\u00a0/g, ' ')
+      // Rejoin wrapped email addresses (e.g., narrow PDF sidebar: "name2003\n@gmail.com" or "name2003@\ngmail.com")
+      .replace(/([a-zA-Z0-9._%+-]+)[ \t]*\n[ \t]*(@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '$1$2')
+      .replace(/([a-zA-Z0-9._%+-]+@)[ \t]*\n[ \t]*([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g, '$1$2');
     const lines = text.split('\n');
 
     const headerLines = [];

@@ -90,8 +90,9 @@ html, body {
   display: none !important;
   visibility: hidden !important;
 }
-body {
+html, body {
   top: 0 !important;
+  margin-top: 0 !important;
 }
 font[style*="vertical-align"] {
   background: transparent !important;

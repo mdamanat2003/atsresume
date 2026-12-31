@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free ATS Resume Score Checker — Test PDF, DOCX &amp; Scanned Resumes | AwsmResume</title>
+  <meta name="description" content="Check your ATS resume score for free in seconds. Upload PDF, DOCX, TXT or scanned image resumes to see missing job description keywords, weak bullets, typos, and raw bot-parsed text — 100% private in your browser." />
+  <meta name="keywords" content="free ATS resume checker, ATS score checker India, resume keyword matcher, check resume ATS score free, PDF resume parser test, resume scanner online, AwsmResume" />
+  <meta name="author" content="AwsmResume" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
+  <meta name="theme-color" content="#16a34a" />
+  <link rel="canonical" href="https://awsmresume.vercel.app/ats-checker.html" />
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" />
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="AwsmResume" />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:url" content="https://awsmresume.vercel.app/ats-checker.html" />
+  <meta property="og:title" content="Free ATS Resume Score Checker — AwsmResume" />
+  <meta property="og:description" content="Instant 0–100 ATS score, JD keyword matcher, weak-bullet detector, spell check &amp; raw bot view. 100% private inside your browser." />
+  <meta property="og:image" content="https://awsmresume.vercel.app/assets/images/og-banner.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Free ATS Resume Score Checker — AwsmResume" />
+  <meta name="twitter:description" content="Check your resume's ATS score, missing JD keywords, typos &amp; raw bot view free — then fix everything in 1 click." />
+  <meta name="twitter:image" content="https://awsmresume.vercel.app/assets/images/og-banner.png" />
+
+  <!-- Schema.org JSON-LD -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "AwsmResume Free ATS Resume Checker",
+        "url": "https://awsmresume.vercel.app/ats-checker.html",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web Browser",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "INR"
+        },
+        "description": "Free client-side ATS resume score checker supporting PDF, 2-column PDF, DOCX, TXT, and scanned image OCR with JD keyword matching and raw bot view."
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is my resume uploaded to any server when checking ATS score?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Parsing, OCR, keyword matching, spell checking, and ATS scoring run 100% locally inside your browser. Your resume never leaves your device."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How is the ATS resume score (0–100) calculated?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "It evaluates essential recruiter checks: contact details, LinkedIn/GitHub links, summary length, skills count, measurable metrics/numbers, strong action verbs, bullet readability, education/experience completeness, and spelling errors."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does this checker work on scanned or 2-column PDF resumes?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. It uses layout-aware 2-column PDF splitting and automatically runs client-side OCR (Tesseract.js) for scanned PDFs or resume images (.JPG, .PNG, .WEBP)."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I fix detected ATS issues automatically?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Click 'Fix All Issues in 1 Click' to open your parsed resume directly inside the AwsmResume Builder with missing fields highlighted, Bullet Enhancer, JD Matcher, and clean selectable PDF export."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <!-- Fonts & UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Client-Side Resume Parsing Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+
+  <link rel="stylesheet" href="src/styles/styles.css?v=4.16" />
+  <link rel="stylesheet" href="src/styles/landing.css?v=4.16" />
+
+  <!-- Vercel Web Analytics -->
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
+
+  <style>
+    .ats-dropzone.is-dragover {
+      border-color: #16a34a;
+      background-color: #dcfce7;
+      transform: scale(1.01);
+    }
+    .ats-score-ring {
+      transition: stroke-dashoffset 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ats-res-tab.is-active {
+      color: #052e16;
+      border-bottom-color: #16a34a;
+      background-color: #f0fdf4;
+    }
+  </style>
+</head>
+<body class="rc-landing font-sans text-emerald-950 pt-[72px] sm:pt-20 pb-14 md:pb-14">
+
+  <!-- ==================== STRICT FIXED NAVBAR ==================== -->
+  <header id="lp-navbar" class="fixed top-0 left-0 right-0 z-40 bg-white border-b border-green-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
+      <a href="index.html" class="flex items-center gap-2.5 sm:gap-3 shrink-0 min-w-0">
+        <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
+          <i class="fa-solid fa-file-signature text-white text-sm sm:text-base"></i>
+        </div>
+        <div class="flex items-center gap-1.5 leading-none">
+          <span class="font-extrabold text-base sm:text-xl tracking-tight text-emerald-950">AwsmResume</span>
+          <span class="rc-brand-pro px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-emerald-100 text-emerald-700 border border-emerald-300">PRO</span>
+        </div>
+      </a>
+
+      <nav aria-label="Primary" class="hidden md:flex items-center gap-6 lg:gap-8 text-sm lg:text-[15px] font-bold text-emerald-900">
+        <a href="index.html#templates" class="lp-nav-link hover:text-emerald-600 transition py-2">Templates</a>
+        <a href="index.html#features" class="lp-nav-link hover:text-emerald-600 transition py-2">Features</a>
+        <a href="ats-checker.html" class="lp-nav-link is-active py-2" aria-current="page">ATS Checker</a>
+        <a href="index.html#pricing" class="lp-nav-link hover:text-emerald-600 transition py-2">Pricing</a>
+      </nav>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <a href="builder.html" class="inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-600/25 transition whitespace-nowrap">
+          <span class="hidden sm:inline">Open Builder</span>
+          <span class="sm:hidden">Builder</span>
+          <i class="fa-solid fa-arrow-right text-[11px]"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== HERO & CHECKER TOOL ==================== -->
+  <main>
+    <section class="rc-hero-bg pt-10 pb-12 sm:pt-14 sm:pb-16 border-b border-green-200/80">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6">
+        <!-- Header Copy -->
+        <div class="text-center max-w-3xl mx-auto mb-8 sm:mb-10">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-300 shadow-sm text-xs font-bold text-emerald-800 mb-4">
+            <i class="fa-solid fa-shield-halved text-emerald-600"></i>
+            100% Free &amp; Private • Runs Inside Your Browser
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-emerald-950 leading-[1.1] mb-3.5">
+            Free <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-green-500">ATS Resume Score</span> Checker
+          </h1>
+          <p class="text-sm sm:text-base text-emerald-800/90 leading-relaxed max-w-2xl mx-auto">
+            Upload your resume (<strong>.PDF, .DOCX, .TXT, or Scanned Image</strong>) to instantly check your <strong>0–100 ATS score</strong>, missing job keywords, weak bullet points, typos, and raw bot-parsed text — then <strong>fix everything in 1 click</strong>.
+          </p>
+        </div>
+
+        <!-- Interactive Input Card -->
+        <div class="bg-white border border-green-200 rounded-3xl shadow-xl shadow-emerald-950/5 p-4 sm:p-7">
+          <!-- Mode Toggle -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-5 pb-4 border-b border-green-100">
+            <div class="inline-flex rounded-xl bg-green-100/80 p-1 border border-green-200">
+              <button type="button" id="ats-mode-upload" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-white text-emerald-950 shadow-sm transition">
+                <i class="fa-solid fa-cloud-arrow-up mr-1 text-emerald-600"></i> Upload File
+              </button>
+              <button type="button" id="ats-mode-paste" class="px-3.5 py-2 rounded-lg text-xs font-bold text-emerald-800 hover:text-emerald-950 transition">
+                <i class="fa-solid fa-paste mr-1 text-emerald-600"></i> Paste Text
+              </button>
+            </div>
+            <button type="button" id="ats-btn-sample" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold transition">
+              <i class="fa-solid fa-wand-magic-sparkles mr-1 text-emerald-600"></i> Try Sample Resume
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Left: Resume Upload / Paste -->
+            <div class="lg:col-span-7">
+              <label class="block text-xs font-extrabold uppercase tracking-wider text-emerald-800 mb-2">
+                1. Your Resume <span class="text-rose-600">*</span>
+              </label>
+
+              <div id="ats-upload-panel">
+                <label for="ats-file-input" id="ats-dropzone" class="ats-dropzone flex flex-col items-center justify-center text-center min-h-[205px] px-4 py-8 rounded-2xl border-2 border-dashed border-emerald-300 bg-green-50/70 hover:bg-green-50 hover:border-emerald-500 cursor-pointer transition">
+                  <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-lg shadow-emerald-600/20 mb-3">
+                    <i class="fa-solid fa-file-arrow-up text-xl"></i>
+                  </div>
+                  <div class="text-sm font-extrabold text-emerald-950 mb-1">Drop your resume here or click to browse</div>
+                  <div class="text-xs text-emerald-700 mb-3">Supports <strong>.PDF</strong> (including 2-column &amp; scanned), <strong>.DOCX</strong>, <strong>.TXT</strong>, <strong>.JPG / .PNG</strong></div>
+                  <div id="ats-file-chip" class="hidden px-3 py-1.5 rounded-full bg-emerald-100 border border-emerald-300 text-xs font-bold text-emerald-900"></div>
+                </label>
+                <input id="ats-file-input" type="file" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" class="hidden" />
+                <div class="mt-2.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-start gap-2">
+                  <i class="fa-solid fa-file-word text-sky-600 mt-0.5 shrink-0"></i>
+                  <span><strong>Tip:</strong> For best accuracy on heavily designed Canva/PDF resumes, convert them to <strong>Word (.DOCX)</strong> before scanning.</span>
+                </div>
+              </div>
+
+              <div id="ats-paste-panel" class="hidden">
+                <textarea id="ats-raw-text" rows="9" class="rc-textarea font-mono text-xs leading-relaxed" placeholder="Paste your complete resume text here (Name, Email, Summary, Skills, Experience, Education, Projects)..."></textarea>
+              </div>
+            </div>
+
+            <!-- Right: Optional Job Description -->
+            <div class="lg:col-span-5 flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <label for="ats-jd-input" class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
+                  2. Target Job Description <span class="text-emerald-600 font-semibold normal-case">(Optional)</span>
+                </label>
+                <button type="button" id="ats-btn-sample-jd" class="text-[11px] font-bold text-emerald-600 hover:underline">Load Sample JD</button>
+              </div>
+              <textarea id="ats-jd-input" rows="8" class="rc-textarea text-xs leading-relaxed flex-1" placeholder="Paste the job description from Naukri, LinkedIn, or Internshala to check exact keyword match % and missing skills..."></textarea>
+              <div class="text-[11px] text-emerald-700 mt-2">
+                <i class="fa-solid fa-bullseye text-emerald-600 mr-1"></i> Adding a JD unlocks missing keyword analysis!
+              </div>
+            </div>
+          </div>
+
+          <!-- Progress / Error Box -->
+          <div id="ats-status-box" class="hidden mt-4 px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5"></div>
+
+          <!-- Analyze Button -->
+          <div class="mt-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="text-[11px] text-emerald-700 flex items-center gap-1.5">
+              <i class="fa-solid fa-lock text-emerald-600"></i>
+              <span>Zero server uploads • Instant results • No login required</span>
+            </div>
+            <button type="button" id="ats-btn-analyze" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold shadow-lg shadow-emerald-600/25 transition inline-flex items-center justify-center gap-2">
+              <i class="fa-solid fa-magnifying-glass-chart"></i>
+              <span>Check My ATS Score Free</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ==================== LIVE RESULTS PANEL ==================== -->
+        <section id="ats-results" class="hidden mt-8 bg-white border border-green-200 rounded-3xl shadow-xl shadow-emerald-950/5 overflow-hidden">
+          <!-- Top Summary Banner -->
+          <div class="p-5 sm:p-7 bg-gradient-to-br from-emerald-50 via-green-50 to-white border-b border-green-200">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+              <!-- Score Ring -->
+              <div class="flex items-center gap-5">
+                <div class="relative w-28 h-28 shrink-0">
+                  <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90">
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="#dcfce7" stroke-width="11" />
+                    <circle id="ats-ring-fg" class="ats-score-ring" cx="60" cy="60" r="50" fill="none" stroke="#16a34a" stroke-width="11" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" />
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <span id="ats-score-num" class="text-3xl font-black text-emerald-950 leading-none">0</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 mt-0.5">/ 100</span>
+                  </div>
+                </div>
+                <div>
+                  <div id="ats-grade-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 mb-1.5">Scanning...</div>
+                  <h2 id="ats-res-headline" class="text-xl sm:text-2xl font-black text-emerald-950">Your ATS Analysis</h2>
+                  <p id="ats-res-sub" class="text-xs sm:text-sm text-emerald-800 mt-0.5"></p>
+                </div>
+              </div>
+
+              <!-- 1-Click Fix CTA -->
+              <div class="flex flex-col sm:flex-row md:flex-col gap-2 w-full md:w-auto shrink-0">
+                <button type="button" id="ats-btn-fix" class="w-full px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold shadow-lg shadow-emerald-600/25 transition inline-flex items-center justify-center gap-2">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i>
+                  <span>Fix All Issues in 1 Click</span>
+                </button>
+                <button type="button" id="ats-btn-reset" class="w-full px-4 py-2 rounded-xl bg-white hover:bg-green-100 border border-green-300 text-emerald-800 text-xs font-bold transition">
+                  <i class="fa-solid fa-rotate-left mr-1"></i> Scan Another Resume
+                </button>
+              </div>
+            </div>
+
+            <!-- Stats Strip -->
+            <div id="ats-stats-strip" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-6"></div>
+          </div>
+
+          <!-- Result Tabs -->
+          <div class="flex items-center overflow-x-auto rc-tabs-strip border-b border-green-200 px-2 sm:px-5 bg-white">
+            <button type="button" data-res-tab="checklist" class="ats-res-tab is-active px-4 py-3 text-xs font-extrabold border-b-2 border-transparent text-emerald-800 whitespace-nowrap inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-clipboard-check text-emerald-600"></i> Checklist
+            </button>
+            <button type="button" data-res-tab="jd" class="ats-res-tab px-4 py-3 text-xs font-extrabold border-b-2 border-transparent text-emerald-800 whitespace-nowrap inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-key text-sky-600"></i> Missing Keywords
+            </button>
+            <button type="button" data-res-tab="fixes" class="ats-res-tab px-4 py-3 text-xs font-extrabold border-b-2 border-transparent text-emerald-800 whitespace-nowrap inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i> Bullets &amp; Typos
+            </button>
+            <button type="button" data-res-tab="bot" class="ats-res-tab px-4 py-3 text-xs font-extrabold border-b-2 border-transparent text-emerald-800 whitespace-nowrap inline-flex items-center gap-1.5">
+              <i class="fa-solid fa-robot text-slate-600"></i> Raw Bot View
+            </button>
+          </div>
+
+          <!-- Tab Content -->
+          <div id="ats-res-body" class="p-4 sm:p-6"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ==================== HOW IT WORKS (SEO CONTENT) ==================== -->
+    <section class="py-14 bg-white border-b border-green-200">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6">
+        <div class="text-center max-w-2xl mx-auto mb-10">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Why Resumes Get Rejected</span>
+          <h2 class="text-2xl sm:text-3xl font-black text-emerald-950 mt-2">Pass Automated ATS Filters Before a Human Sees You</h2>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="bg-green-50/70 border border-green-200 rounded-2xl p-5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-3"><i class="fa-solid fa-robot"></i></div>
+            <h3 class="text-sm font-extrabold text-emerald-950 mb-1.5">Check Real Bot Readability</h3>
+            <p class="text-xs text-emerald-800/85 leading-relaxed">Fancy Canva graphics &amp; tables confuse ATS parsers. Raw Bot View shows the exact plain text recruiters' software actually extracts.</p>
+          </div>
+          <div class="bg-green-50/70 border border-green-200 rounded-2xl p-5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-3"><i class="fa-solid fa-bullseye"></i></div>
+            <h3 class="text-sm font-extrabold text-emerald-950 mb-1.5">Find Missing JD Keywords</h3>
+            <p class="text-xs text-emerald-800/85 leading-relaxed">Compare your resume against any Naukri, LinkedIn, or Internshala job description to uncover missing hard skills hurting your shortlist rate.</p>
+          </div>
+          <div class="bg-green-50/70 border border-green-200 rounded-2xl p-5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center mb-3"><i class="fa-solid fa-file-circle-check"></i></div>
+            <h3 class="text-sm font-extrabold text-emerald-950 mb-1.5">Rebuild Clean PDF in 1 Click</h3>
+            <p class="text-xs text-emerald-800/85 leading-relaxed">Send your scanned resume straight to AwsmResume Builder, fix weak bullets &amp; typos, and download a 100% text-selectable vector A4 PDF.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FAQ (SEO) ==================== -->
+    <section class="py-14 bg-green-50/70 border-b border-green-200">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6">
+        <div class="text-center mb-8">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">FAQ</span>
+          <h2 class="text-2xl sm:text-3xl font-black text-emerald-950 mt-1.5">ATS Resume Checker Questions</h2>
+        </div>
+        <div class="space-y-3">
+          <details class="rc-faq-item bg-white border border-green-200 rounded-xl p-4" open>
+            <summary class="flex items-center justify-between gap-3 text-sm font-bold text-emerald-950">
+              <span>Is my resume uploaded to any server?</span>
+              <i class="fa-solid fa-plus rc-faq-icon text-emerald-600 text-xs shrink-0"></i>
+            </summary>
+            <p class="text-xs text-emerald-800/85 mt-2 leading-relaxed">No — everything runs <strong>100% client-side in your browser</strong>. Your PDF, DOCX, or image file is never sent to any third-party server.</p>
+          </details>
+          <details class="rc-faq-item bg-white border border-green-200 rounded-xl p-4">
+            <summary class="flex items-center justify-between gap-3 text-sm font-bold text-emerald-950">
+              <span>What is a good ATS resume score?</span>
+              <i class="fa-solid fa-plus rc-faq-icon text-emerald-600 text-xs shrink-0"></i>
+            </summary>
+            <p class="text-xs text-emerald-800/85 mt-2 leading-relaxed">Aim for <strong>80–100</strong> for strong formatting, quantified impact bullets, relevant keywords, and zero typos. Scores below 65 usually need stronger metrics, clearer headings, or better JD keyword alignment.</p>
+          </details>
+          <details class="rc-faq-item bg-white border border-green-200 rounded-xl p-4">
+            <summary class="flex items-center justify-between gap-3 text-sm font-bold text-emerald-950">
+              <span>Does it support scanned PDFs and 2-column resumes?</span>
+              <i class="fa-solid fa-plus rc-faq-icon text-emerald-600 text-xs shrink-0"></i>
+            </summary>
+            <p class="text-xs text-emerald-800/85 mt-2 leading-relaxed">Yes! Digital 2-column PDFs are split cleanly left-to-right, and scanned PDFs or images trigger built-in <strong>Tesseract.js OCR</strong> automatically (first run downloads the English model briefly).</p>
+          </details>
+          <details class="rc-faq-item bg-white border border-green-200 rounded-xl p-4">
+            <summary class="flex items-center justify-between gap-3 text-sm font-bold text-emerald-950">
+              <span>How does "Fix All Issues in 1 Click" work?</span>
+              <i class="fa-solid fa-plus rc-faq-icon text-emerald-600 text-xs shrink-0"></i>
+            </summary>
+            <p class="text-xs text-emerald-800/85 mt-2 leading-relaxed">Your parsed resume data transfers securely inside your browser straight into the <strong>AwsmResume Builder</strong> with missing fields highlighted in amber and the ATS Optimizer suite opened automatically.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== STRICT FIXED FOOTER ==================== -->
+  <footer id="lp-footer" class="fixed bottom-0 left-0 right-0 z-30 bg-emerald-950 text-emerald-100 border-t border-emerald-800/80 shadow-[0_-4px_20px_rgba(2,44,34,0.22)]">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
+      <a href="index.html" class="hidden sm:flex items-center gap-2 shrink-0 hover:opacity-90 transition">
+        <div class="w-7 h-7 rounded-lg bg-emerald-500 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-file-signature text-white text-xs"></i>
+        </div>
+        <span class="font-extrabold text-xs sm:text-sm text-white tracking-tight">AwsmResume</span>
+      </a>
+      <div class="flex items-center justify-center sm:justify-start gap-2.5 sm:gap-4 lg:gap-5 text-[11px] sm:text-xs font-medium text-emerald-200 min-w-0 overflow-x-auto rc-tabs-strip">
+        <a href="index.html" class="hover:text-white transition whitespace-nowrap">Home</a>
+        <a href="pages/privacy.html" class="hover:text-white transition whitespace-nowrap">Privacy</a>
+        <a href="pages/terms.html" class="hover:text-white transition whitespace-nowrap">Terms</a>
+        <a href="pages/refund.html" class="hover:text-white transition whitespace-nowrap">Refunds</a>
+        <a href="https://t.me/awsm34" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-600 hover:bg-sky-500 text-white font-bold transition whitespace-nowrap shrink-0"><i class="fa-brands fa-telegram"></i> <span class="hidden sm:inline">Custom Resume</span><span class="sm:hidden">Custom</span></a>
+        <a href="builder.html?modal=help" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold transition whitespace-nowrap shrink-0"><i class="fa-solid fa-life-ring text-emerald-300"></i> Help</a>
+      </div>
+      <div class="hidden md:flex items-center gap-2.5 shrink-0">
+        <div id="rc-lang-slot-home" class="w-32"></div>
+        <div class="hidden xl:block text-[11px] text-emerald-300/75 whitespace-nowrap">© 2026 AwsmResume</div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Reused Core & Feature Engines -->
+  <script src="src/js/core/config.js?v=4.16"></script>
+  <script src="src/js/core/utils.js?v=4.16"></script>
+  <script src="src/js/data/departments.js?v=4.16"></script>
+  <script src="src/js/features/parser.js?v=4.19"></script>
+  <script src="src/js/features/spellcheck.js?v=4.20"></script>
+  <script src="src/js/features/ats-suite.js?v=4.20"></script>
+  <script src="src/js/pages/ats-checker.js?v=4.16"></script>
+  <script src="src/js/services/i18n.js?v=4.16" defer></script>
+  <script src="src/js/services/pwa.js?v=4.16" defer></script>
+</body>
+</html>

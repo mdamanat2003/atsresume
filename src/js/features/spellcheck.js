@@ -266,13 +266,20 @@
     }
 
     // 2. Check repeated consecutive words ("the the", "and and")
+    // Skip legitimate proper-noun place/college names (e.g. "Budge Budge", "Dum Dum", "Bora Bora") & valid grammar ("had had")
+    const LEGIT_REPEATED_WORDS = new Set(['budge', 'dum', 'bora', 'walla', 'pago', 'daman', 'kutch', 'kochi', 'had', 'that']);
+    const isProperNounField = Boolean(ref && (ref.field === 'institution' || ref.field === 'company' || ref.field === 'location' || ref.field === 'issuer'));
     const dupRe = /\b([A-Za-z]{2,})\s+\1\b/gi;
     while ((m = dupRe.exec(str)) !== null) {
       const pair = m[0];
       const single = m[1];
+      const singleLower = single.toLowerCase();
       if (ignoredWords.has('__dup_' + pair.toLowerCase())) continue;
+      if (LEGIT_REPEATED_WORDS.has(singleLower)) continue;
+      const parts = pair.split(/\s+/);
+      if (isProperNounField && parts.length === 2 && /^[A-Z]/.test(parts[0]) && /^[A-Z]/.test(parts[1])) continue;
       issues.push({
-        id: 'dup_' + m.index + '_' + single.toLowerCase(),
+        id: 'dup_' + m.index + '_' + singleLower,
         kind: 'repeat',
         severity: 'warning',
         fieldLabel: fieldLabel,

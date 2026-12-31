@@ -171,22 +171,23 @@
       collectAllSkills(resume).join(', ')
     ];
     (resume.experience || []).forEach(function (e) {
-      parts.push(e.role, e.company, e.location, e.dates, (e.bullets || []).join('\n'));
+      parts.push(e.title || e.role, e.company, e.location, e.dateRange || e.dates, (e.bullets || []).join('\n'));
     });
     (resume.projects || []).forEach(function (pr) {
-      parts.push(pr.name, pr.tech, pr.link, pr.dates, (pr.bullets || []).join('\n'));
+      parts.push(pr.title || pr.name, pr.tech, pr.link, pr.date || pr.dates, pr.description, (pr.bullets || []).join('\n'));
     });
     (resume.education || []).forEach(function (ed) {
-      parts.push(ed.degree, ed.school, ed.dates, ed.grade, ed.details);
+      parts.push(ed.degree, ed.institution || ed.school, ed.location, ed.dateRange || ed.dates, ed.grade, ed.details);
     });
     (resume.certifications || []).forEach(function (c) {
-      parts.push(c.name, c.issuer, c.date, c.credentialId, c.note);
+      parts.push(c.name, c.issuer, c.year || c.date, c.credential || c.credentialId, c.note);
     });
     (resume.languages || []).forEach(function (l) {
       parts.push(l.name, l.level);
     });
     (resume.customSections || []).forEach(function (cs) {
-      parts.push(cs.title, cs.content);
+      const itemsText = Array.isArray(cs.items) ? cs.items.join('\n') : (cs.content || '');
+      parts.push(cs.title, itemsText);
     });
     return parts.filter(Boolean).join('\n');
   }
@@ -301,13 +302,14 @@
       pushCheck('Skills Section', false, 'No skills found');
     }
 
-    const exps = (resume.experience || []).filter(function (e) { return e.role || e.company; });
+    const exps = (resume.experience || []).filter(function (e) { return e.title || e.role || e.company; });
     let dateCount = 0;
     if (exps.length && vis.experience !== false) {
       lines.push('', 'WORK EXPERIENCE', '---------------');
       exps.forEach(function (e) {
-        if (e.dates) dateCount++;
-        lines.push([e.role, e.company, e.dates].filter(Boolean).join(' | '));
+        const dt = e.dateRange || e.dates || '';
+        if (dt) dateCount++;
+        lines.push([e.title || e.role, e.company, dt].filter(Boolean).join(' | '));
         if (e.location) lines.push(e.location);
         (e.bullets || []).forEach(function (b) { if (String(b).trim()) lines.push('- ' + String(b).trim()); });
         lines.push('');
@@ -317,24 +319,30 @@
       pushCheck('Experience Entries', false, 'Optional for freshers');
     }
 
-    const projs = (resume.projects || []).filter(function (pr) { return pr.name; });
+    const projs = (resume.projects || []).filter(function (pr) { return pr.title || pr.name; });
     if (projs.length && vis.projects !== false) {
       lines.push('', 'PROJECTS', '--------');
       projs.forEach(function (pr) {
-        if (pr.dates) dateCount++;
-        lines.push([pr.name, pr.tech, pr.dates].filter(Boolean).join(' | '));
+        const pd = pr.date || pr.dates || '';
+        if (pd) dateCount++;
+        lines.push([pr.title || pr.name, pr.tech, pd].filter(Boolean).join(' | '));
         if (pr.link) lines.push('Link: ' + pr.link);
+        if (pr.description && String(pr.description).trim()) {
+          lines.push('- ' + String(pr.description).trim());
+        }
         (pr.bullets || []).forEach(function (b) { if (String(b).trim()) lines.push('- ' + String(b).trim()); });
         lines.push('');
       });
     }
 
-    const edus = (resume.education || []).filter(function (ed) { return ed.degree || ed.school; });
+    const edus = (resume.education || []).filter(function (ed) { return ed.degree || ed.institution || ed.school; });
     if (edus.length && vis.education !== false) {
       lines.push('', 'EDUCATION', '---------');
       edus.forEach(function (ed) {
-        if (ed.dates) dateCount++;
-        lines.push([ed.degree, ed.school, ed.dates].filter(Boolean).join(' | '));
+        const edt = ed.dateRange || ed.dates || '';
+        if (edt) dateCount++;
+        lines.push([ed.degree, ed.institution || ed.school, edt].filter(Boolean).join(' | '));
+        if (ed.location) lines.push(ed.location);
         if (ed.grade) lines.push('Score: ' + ed.grade);
         if (ed.details) lines.push(ed.details);
       });
@@ -349,7 +357,8 @@
     if (certs.length && vis.certifications !== false) {
       lines.push('', 'CERTIFICATIONS', '--------------');
       certs.forEach(function (c) {
-        lines.push([c.name, c.issuer, c.date, c.credentialId].filter(Boolean).join(' | '));
+        lines.push([c.name, c.issuer, c.year || c.date, c.credential || c.credentialId].filter(Boolean).join(' | '));
+        if (c.note) lines.push('  ' + c.note);
       });
     }
 
@@ -360,8 +369,12 @@
     }
 
     (resume.customSections || []).forEach(function (cs) {
-      if (cs.visible !== false && cs.title && cs.content) {
-        lines.push('', cs.title.toUpperCase(), '-'.repeat(Math.min(20, cs.title.length)), cs.content.trim());
+      if (cs.visible === false || !cs.title) return;
+      const bodyText = Array.isArray(cs.items)
+        ? cs.items.map(function (x) { return String(x || '').trim(); }).filter(Boolean).map(function (x) { return '- ' + x; }).join('\n')
+        : String(cs.content || '').trim();
+      if (bodyText) {
+        lines.push('', cs.title.toUpperCase(), '-'.repeat(Math.min(20, cs.title.length)), bodyText);
       }
     });
 
@@ -423,34 +436,44 @@
 
   function scanWeakBullets(resume) {
     const flagged = [];
-    function checkList(arr, section, labelKey) {
-      (arr || []).forEach(function (entry, eIdx) {
-        (entry.bullets || []).forEach(function (b, bIdx) {
-          const line = String(b || '').trim();
-          if (!line) return;
-          const weak = WEAK_STARTERS.find(function (w) { return w.re.test(line); });
-          const hasMetric = /\d+\s*(%|x|\+|k|l|cr|m|hrs?|hours?|days?|users?|records?|leads?|clients?|₹|\$)/i.test(line) || /₹|\$|\b\d{2,}\b/.test(line);
-          const wordCount = line.split(/\s+/).length;
-          if (weak || !hasMetric || wordCount < 6) {
-            const reasons = [];
-            if (weak) reasons.push('Weak starter ("' + weak.label + '")');
-            if (!hasMetric) reasons.push('No number / metric');
-            if (wordCount < 6) reasons.push('Too short');
-            flagged.push({
-              section: section,
-              entryIdx: eIdx,
-              bulletIdx: bIdx,
-              entryTitle: entry[labelKey] || (section === 'experience' ? 'Role' : 'Project'),
-              original: line,
-              reasons: reasons,
-              suggestions: enhanceBullet(line)
-            });
-          }
+    function evalLine(line, section, eIdx, bIdx, entryTitle, isDescription) {
+      const clean = String(line || '').trim();
+      if (!clean) return;
+      const weak = WEAK_STARTERS.find(function (w) { return w.re.test(clean); });
+      const hasMetric = /\d+\s*(%|x|\+|k|l|cr|m|hrs?|hours?|days?|users?|records?|leads?|clients?|₹|\$)/i.test(clean) || /₹|\$|\b\d{2,}\b/.test(clean);
+      const wordCount = clean.split(/\s+/).length;
+      if (weak || !hasMetric || wordCount < 6) {
+        const reasons = [];
+        if (weak) reasons.push('Weak starter ("' + weak.label + '")');
+        if (!hasMetric) reasons.push('No number / metric');
+        if (wordCount < 6) reasons.push('Too short');
+        flagged.push({
+          section: section,
+          entryIdx: eIdx,
+          bulletIdx: bIdx,
+          isDescription: Boolean(isDescription),
+          entryTitle: entryTitle || (section === 'experience' ? 'Role' : 'Project'),
+          original: clean,
+          reasons: reasons,
+          suggestions: enhanceBullet(clean)
         });
-      });
+      }
     }
-    checkList(resume.experience, 'experience', 'role');
-    checkList(resume.projects, 'projects', 'name');
+    (resume.experience || []).forEach(function (entry, eIdx) {
+      const title = entry.title || entry.role || entry.company || 'Role';
+      (entry.bullets || []).forEach(function (b, bIdx) {
+        evalLine(b, 'experience', eIdx, bIdx, title, false);
+      });
+    });
+    (resume.projects || []).forEach(function (entry, eIdx) {
+      const title = entry.title || entry.name || 'Project';
+      if (entry.description && String(entry.description).trim()) {
+        evalLine(entry.description, 'projects', eIdx, -1, title, true);
+      }
+      (entry.bullets || []).forEach(function (b, bIdx) {
+        evalLine(b, 'projects', eIdx, bIdx, title, false);
+      });
+    });
     return flagged;
   }
 
@@ -463,7 +486,10 @@
 
     const allBullets = [];
     (resume.experience || []).forEach(function (e) { (e.bullets || []).forEach(function (b) { if (String(b).trim()) allBullets.push(String(b).trim()); }); });
-    (resume.projects || []).forEach(function (pr) { (pr.bullets || []).forEach(function (b) { if (String(b).trim()) allBullets.push(String(b).trim()); }); });
+    (resume.projects || []).forEach(function (pr) {
+      if (pr.description && String(pr.description).trim()) allBullets.push(String(pr.description).trim());
+      (pr.bullets || []).forEach(function (b) { if (String(b).trim()) allBullets.push(String(b).trim()); });
+    });
 
     const metricBullets = allBullets.filter(function (b) {
       return /\d+\s*(%|x|\+|k|l|cr|m|hrs?|hours?|days?|weeks?|months?|users?|records?|leads?|clients?|₹|\$)/i.test(b) || /[₹$]\s*\d/.test(b);
@@ -493,9 +519,11 @@
 
     const hasContact = Boolean(p.fullName && p.email && p.phone);
     const hasLink = Boolean(p.linkedin || p.github || p.portfolio);
-    const hasEdu = (resume.education || []).some(function (ed) { return ed.degree || ed.school; });
-    const hasExpOrProj = (resume.experience || []).some(function (e) { return e.role || e.company; }) ||
-                         (resume.projects || []).some(function (pr) { return pr.name; });
+    const hasEdu = (resume.education || []).some(function (ed) { return ed.degree || ed.institution || ed.school; });
+    const hasExpOrProj = (resume.experience || []).some(function (e) { return e.title || e.role || e.company; }) ||
+                         (resume.projects || []).some(function (pr) { return pr.title || pr.name; });
+
+    const hasAnyContent = Boolean(hasContact || summaryWords || skills.length || allBullets.length || hasEdu || hasExpOrProj);
 
     const items = [
       {
@@ -506,7 +534,7 @@
       },
       {
         title: 'Professional Links (LinkedIn / GitHub / Portfolio)',
-        status: hasLink ? 'pass' : 'warn',
+        status: hasLink ? 'pass' : (hasAnyContent ? 'warn' : 'fail'),
         detail: hasLink ? 'At least 1 clickable profile link included.' : 'Add LinkedIn or GitHub URL to boost recruiter trust.',
         weight: 8
       },
@@ -532,29 +560,39 @@
       },
       {
         title: 'Strong Action Verbs & No Weak Starters',
-        status: (allBullets.length > 0 && weakCount === 0 && strongVerbBullets.length >= Math.ceil(allBullets.length * 0.5)) ? 'pass' : (weakCount <= 1 ? 'warn' : 'fail'),
-        detail: weakCount > 0
-          ? weakCount + ' bullet(s) start with weak phrasing (e.g. "made", "worked on", "helped").'
-          : (strongVerbBullets.length + ' / ' + Math.max(1, allBullets.length) + ' bullets begin with strong action verbs.'),
+        status: allBullets.length === 0
+          ? 'fail'
+          : ((weakCount === 0 && strongVerbBullets.length >= Math.ceil(allBullets.length * 0.5)) ? 'pass' : (weakCount <= 1 ? 'warn' : 'fail')),
+        detail: allBullets.length === 0
+          ? 'Add experience or project highlights beginning with strong action verbs.'
+          : (weakCount > 0
+            ? weakCount + ' bullet(s) start with weak phrasing (e.g. "made", "worked on", "helped").'
+            : (strongVerbBullets.length + ' / ' + allBullets.length + ' bullets begin with strong action verbs.')),
         weight: 12
       },
       {
         title: 'Bullet Readability & Repetition',
-        status: (longBullets.length === 0 && repeatedStarters.length === 0) ? 'pass' : 'warn',
-        detail: (longBullets.length ? longBullets.length + ' bullet(s) exceed 32 words. ' : '') +
-                (repeatedStarters.length ? 'Repeated starter(s): ' + repeatedStarters.join(', ') + '.' : (!longBullets.length ? 'Clean, punchy & varied bullets.' : '')),
+        status: allBullets.length === 0
+          ? 'fail'
+          : ((longBullets.length === 0 && repeatedStarters.length === 0) ? 'pass' : 'warn'),
+        detail: allBullets.length === 0
+          ? 'No bullet points found to evaluate readability.'
+          : ((longBullets.length ? longBullets.length + ' bullet(s) exceed 32 words. ' : '') +
+             (repeatedStarters.length ? 'Repeated starter(s): ' + repeatedStarters.join(', ') + '.' : (!longBullets.length ? 'Clean, punchy & varied bullets.' : ''))),
         weight: 8
       },
       {
         title: 'Education + Experience / Projects',
-        status: (hasEdu && hasExpOrProj) ? 'pass' : 'warn',
+        status: (hasEdu && hasExpOrProj) ? 'pass' : ((!hasEdu && !hasExpOrProj) ? 'fail' : 'warn'),
         detail: (hasEdu ? 'Education ✓ ' : 'Missing Education ') + (hasExpOrProj ? '• Roles/Projects ✓' : '• Add Experience or Projects'),
         weight: 6
       },
       {
         title: 'Zero Spelling / Proofread Typos',
-        status: spellIssues === 0 ? 'pass' : (spellIssues <= 2 ? 'warn' : 'fail'),
-        detail: spellIssues === 0 ? 'No typos detected.' : spellIssues + ' typo/formatting issue(s) found — check Spelling ✓ button.',
+        status: !hasAnyContent ? 'fail' : (spellIssues === 0 ? 'pass' : (spellIssues <= 2 ? 'warn' : 'fail')),
+        detail: !hasAnyContent
+          ? 'Add resume content first to run spelling & proofread verification.'
+          : (spellIssues === 0 ? 'No typos detected.' : spellIssues + ' typo/formatting issue(s) found — check Spelling ✓ button.'),
         weight: 6
       }
     ];

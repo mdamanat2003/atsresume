@@ -2848,7 +2848,11 @@
           const f = flagged[Number(parts[0])];
           const sg = f && f.suggestions[Number(parts[1])];
           if (!f || !sg) return;
-          state.resume[f.section][f.entryIdx].bullets[f.bulletIdx] = sg.text;
+          if (f.isDescription) {
+            state.resume[f.section][f.entryIdx].description = sg.text;
+          } else {
+            state.resume[f.section][f.entryIdx].bullets[f.bulletIdx] = sg.text;
+          }
           saveResume();
           if (state.activeTab === 'content') renderContentTab();
           renderPreview();
@@ -3503,6 +3507,28 @@
       if (modal === 'auth') setTimeout(function () { openAuthModal('signin'); }, 120);
       else if (modal === 'pricing') setTimeout(function () { openPricingModal(); }, 120);
       else if (modal === 'help') setTimeout(function () { openHelpModal(''); }, 120);
+
+      if (qs.get('from') === 'ats-checker') {
+        const rep = parser.computeFillReport(state.resume);
+        state.missingHighlight = {
+          fields: new Set(rep.missingFields.map(function (f) { return f.key; })),
+          sections: new Set(rep.missingSections),
+          report: rep
+        };
+        try {
+          const pendingJd = global.sessionStorage.getItem('rc_ats_pending_jd');
+          if (pendingJd) {
+            state.atsJdText = pendingJd;
+            global.sessionStorage.removeItem('rc_ats_pending_jd');
+          }
+        } catch (e) {}
+        setTimeout(function () {
+          renderAutofillBanner();
+          renderContentTab();
+          openAtsSuiteModal(state.atsJdText ? 'jd' : 'checklist');
+          u.toast('Loaded from ATS Checker — fix issues & export clean PDF!', 'success', 4200);
+        }, 160);
+      }
     } catch (err) {}
   }
 

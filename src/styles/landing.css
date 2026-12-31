@@ -5,25 +5,65 @@
 
 html {
   scroll-behavior: smooth;
-  height: auto;
+  height: auto !important;
   overflow-x: clip;
+  overscroll-behavior-y: none;
 }
 
 body.rc-landing {
-  height: auto;
+  height: auto !important;
   min-height: 100vh;
+  margin-top: 0 !important;
+  top: 0 !important;
   background-color: #f0fdf4;
   color: #052e16;
   overflow-x: clip;
+  overscroll-behavior-y: none;
 }
 
 section[id] {
   scroll-margin-top: 84px;
 }
 
-/* Strict fixed navbar polish + active section green underline */
+/* Rock-solid GPU-pinned fixed navbar & footer (zero jitter/shake on scroll) */
+#lp-navbar,
+#lp-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  -webkit-transform: translate3d(0, 0, 0);
+  transform: translate3d(0, 0, 0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  will-change: transform;
+  contain: layout style;
+}
+
+#lp-navbar {
+  top: 0;
+}
+
+#lp-footer {
+  bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 #lp-navbar.rc-nav-scrolled {
-  box-shadow: 0 8px 24px -10px rgba(6, 78, 59, 0.2);
+  box-shadow: 0 6px 20px -10px rgba(6, 78, 59, 0.22);
+}
+
+/* Keep PWA install banner above the fixed footer bar on homepage */
+body.rc-landing #rc-install-banner {
+  bottom: 66px !important;
+}
+
+/* Compact language selector inside fixed dark footer */
+#lp-footer .rc-lang-select {
+  background: rgba(6, 78, 59, 0.85);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #ecfdf5;
+  font-size: 11px;
+  padding: 4px 6px;
 }
 
 .lp-nav-link {
