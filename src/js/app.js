@@ -3323,6 +3323,12 @@
     document.getElementById('util-export-zip').addEventListener('click', exportSourceZip);
     const utilHelp = document.getElementById('util-open-help');
     if (utilHelp) utilHelp.addEventListener('click', function () { openHelpModal(''); });
+    const utilTour = document.getElementById('util-start-tour');
+    if (utilTour && global.RC.tour) {
+      utilTour.addEventListener('click', function () {
+        global.RC.tour.start({ mandatory: false, hooks: getTourHooks() });
+      });
+    }
     document.getElementById('util-clear-all').addEventListener('click', function () {
       document.getElementById('clear-modal').classList.remove('hidden');
     });
@@ -3532,6 +3538,31 @@
     } catch (err) {}
   }
 
+  function getTourHooks() {
+    return {
+      switchTab: function (tab) { switchTab(tab); },
+      switchPane: function (pane) {
+        if (global.innerWidth >= 1024) return;
+        const ed = document.getElementById('editor-pane');
+        const pr = document.getElementById('preview-pane');
+        const tabEd = document.getElementById('mobile-tab-editor');
+        const tabPr = document.getElementById('mobile-tab-preview');
+        const showPreview = pane === 'preview';
+        if (ed) ed.classList.toggle('hidden', showPreview);
+        if (pr) pr.classList.toggle('hidden', !showPreview);
+        if (pr) pr.classList.toggle('flex', showPreview);
+        if (tabEd && tabPr) {
+          tabEd.className = !showPreview
+            ? 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5'
+            : 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-green-100/80 flex items-center justify-center gap-1.5';
+          tabPr.className = showPreview
+            ? 'flex-1 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white flex items-center justify-center gap-1.5'
+            : 'flex-1 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 hover:text-emerald-900 bg-green-100/80 flex items-center justify-center gap-1.5';
+        }
+      }
+    };
+  }
+
   function init() {
     loadInitialState();
     applyQueryParams();
@@ -3543,6 +3574,11 @@
       switchTab('content');
     }
     renderPreview();
+    // First-time mandatory guided tour (skipped only when user opened an explicit modal/ats-checker flow)
+    const qs = new URLSearchParams(global.location ? global.location.search : '');
+    if (global.RC.tour && !qs.get('modal') && qs.get('from') !== 'ats-checker') {
+      setTimeout(function () { global.RC.tour.maybeAutoStart(getTourHooks()); }, 350);
+    }
   }
 
   global.RC.app = {

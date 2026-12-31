@@ -25,10 +25,10 @@ section[id] {
   scroll-margin-top: 84px;
 }
 
-/* Rock-solid GPU-pinned fixed navbar & footer (zero jitter/shake on scroll) */
-#lp-navbar,
-#lp-footer {
+/* Rock-solid GPU-pinned fixed navbar (zero jitter/shake on scroll) */
+#lp-navbar {
   position: fixed;
+  top: 0;
   left: 0;
   right: 0;
   -webkit-transform: translate3d(0, 0, 0);
@@ -39,25 +39,11 @@ section[id] {
   contain: layout style;
 }
 
-#lp-navbar {
-  top: 0;
-}
-
-#lp-footer {
-  bottom: 0;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
 #lp-navbar.rc-nav-scrolled {
   box-shadow: 0 6px 20px -10px rgba(6, 78, 59, 0.22);
 }
 
-/* Keep PWA install banner above the fixed footer bar on homepage */
-body.rc-landing #rc-install-banner {
-  bottom: 66px !important;
-}
-
-/* Compact language selector inside fixed dark footer */
+/* Compact language selector inside dark footer */
 #lp-footer .rc-lang-select {
   background: rgba(6, 78, 59, 0.85);
   border-color: rgba(52, 211, 153, 0.35);

@@ -135,14 +135,14 @@
 
   <!-- Template styles (for live mini A4 previews on homepage) + Landing CSS -->
   <link rel="stylesheet" href="src/styles/styles.css?v=4.15" />
-  <link rel="stylesheet" href="src/styles/landing.css?v=4.15" />
+  <link rel="stylesheet" href="src/styles/landing.css?v=4.23" />
   <!-- Vercel Web Analytics -->
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
   </script>
   <script defer src="/_vercel/insights/script.js"></script>
 </head>
-<body class="rc-landing font-sans text-emerald-950 pt-[72px] sm:pt-20 pb-14 md:pb-14">
+<body class="rc-landing font-sans text-emerald-950 pt-[72px] sm:pt-20">
 
   <!-- ==================== STRICT FIXED NAVBAR ==================== -->
   <header id="lp-navbar" class="fixed top-0 left-0 right-0 z-40 bg-white border-b border-green-200 shadow-sm">
@@ -220,7 +220,7 @@
           Upload your old PDF or Word resume for instant auto-fill, customize from <strong>8 Photo &amp; ATS templates</strong>, reorder &amp; rename sections with drag-and-drop, check spelling mistakes, and export a <strong>100% clickable, text-selectable A4 PDF</strong>.
         </p>
 
-        <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 mb-7">
+        <div id="lp-hero-ctas" class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 mb-7">
           <a href="builder.html" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold shadow-xl shadow-emerald-600/25 transition hover:-translate-y-0.5">
             <i class="fa-solid fa-wand-magic-sparkles"></i>
             Create My Resume Free
@@ -496,9 +496,9 @@
     </div>
   </section>
 
-  <!-- ==================== STRICT FIXED FOOTER ==================== -->
-  <footer id="lp-footer" class="fixed bottom-0 left-0 right-0 z-30 bg-emerald-950 text-emerald-100 border-t border-emerald-800/80 shadow-[0_-4px_20px_rgba(2,44,34,0.22)]">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-4">
+  <!-- ==================== FOOTER ==================== -->
+  <footer id="lp-footer" class="bg-emerald-950 text-emerald-100 border-t border-emerald-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
       <a href="index.html" class="hidden sm:flex items-center gap-2 shrink-0 hover:opacity-90 transition">
         <div class="w-7 h-7 rounded-lg bg-emerald-500 flex items-center justify-center shrink-0">
           <i class="fa-solid fa-file-signature text-white text-xs"></i>
@@ -514,6 +514,7 @@
         <a href="builder.html" class="hidden lg:inline hover:text-white transition whitespace-nowrap">Builder</a>
         <a href="https://t.me/awsm34" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-600 hover:bg-sky-500 text-white font-bold transition whitespace-nowrap shrink-0"><i class="fa-brands fa-telegram"></i> <span class="hidden sm:inline">Custom Resume</span><span class="sm:hidden">Custom</span></a>
         <a href="builder.html?modal=help" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold transition whitespace-nowrap shrink-0"><i class="fa-solid fa-life-ring text-emerald-300"></i> Help</a>
+        <button id="lp-btn-home-tour" type="button" title="Take Homepage Tour" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold transition whitespace-nowrap shrink-0"><i class="fa-solid fa-route text-emerald-200"></i> Tour</button>
       </div>
 
       <div class="flex items-center gap-2.5 shrink-0">
@@ -530,7 +531,8 @@
   <script src="src/js/core/utils.js?v=4.12"></script>
   <script src="src/js/data/departments.js?v=4.12"></script>
   <script src="src/js/features/templates.js?v=4.12"></script>
-  <script src="src/js/pages/landing.js?v=4.14"></script>
+  <script src="src/js/features/tour.js?v=4.26"></script>
+  <script src="src/js/pages/landing.js?v=4.26"></script>
   <script src="src/js/services/i18n.js?v=4.12" defer></script>
   <script src="src/js/services/pwa.js?v=4.12" defer></script>
 </body>

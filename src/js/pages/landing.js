@@ -224,4 +224,29 @@
   window.addEventListener('scroll', requestSpyUpdate, { passive: true });
   window.addEventListener('resize', requestSpyUpdate, { passive: true });
   updateScrollSpy();
+
+  // Homepage Interactive Guided Tour (First-time mandatory + replay button in footer)
+  if (window.RC.tour) {
+    const homeTourBtn = document.getElementById('lp-btn-home-tour');
+    if (homeTourBtn) {
+      homeTourBtn.addEventListener('click', function () {
+        window.RC.tour.start({
+          steps: window.RC.tour.HOME_STEPS,
+          storageKey: window.RC.tour.HOME_STORAGE_KEY,
+          mandatory: false,
+          finishToast: 'Homepage tour complete! Ready to build your resume?'
+        });
+      });
+    }
+    setTimeout(function () {
+      window.RC.tour.maybeAutoStart({}, {
+        steps: window.RC.tour.HOME_STEPS,
+        storageKey: window.RC.tour.HOME_STORAGE_KEY,
+        lastBtnLabel: 'Go to Builder →',
+        onComplete: function () {
+          window.location.href = 'builder.html?tour=1';
+        }
+      });
+    }, 450);
+  }
 })();
