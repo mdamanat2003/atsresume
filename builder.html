@@ -53,7 +53,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
-  <link rel="stylesheet" href="src/styles/styles.css?v=4.33" />
+  <link rel="stylesheet" href="src/styles/styles.css?v=4.39" />
   <!-- Vercel Web Analytics -->
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
@@ -74,22 +74,22 @@
 
   <!-- Top Navigation Header -->
   <header
-    class="h-16 sm:h-[68px] shrink-0 bg-white/95 border-b border-green-200 px-3 sm:px-5 flex items-center justify-between gap-1.5 sm:gap-2.5 z-30 shadow-sm">
+    class="h-16 sm:h-[68px] shrink-0 bg-white/95 border-b border-green-200 px-2.5 sm:px-5 flex items-center justify-between gap-1.5 sm:gap-2.5 z-30 shadow-sm">
     <!-- Brand (links back to Homepage) -->
-    <a href="index.html" title="Go to Homepage" class="flex items-center gap-2.5 min-w-0 hover:opacity-85 transition">
+    <a href="index.html" title="Go to Homepage" class="flex items-center gap-2 sm:gap-2.5 min-w-0 hover:opacity-85 transition">
       <div
-        class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
+        class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-green-600 flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
         <i class="fa-solid fa-file-signature text-white text-sm sm:text-base"></i>
       </div>
       <div class="flex items-center gap-1.5 leading-none min-w-0">
-        <span class="font-extrabold text-sm sm:text-lg tracking-tight text-emerald-950 truncate">AwsmResume</span>
+        <span class="font-extrabold text-[15px] sm:text-lg tracking-tight text-emerald-950 whitespace-nowrap">AwsmResume</span>
         <span
-          class="rc-brand-pro px-1.5 py-0.5 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider rounded bg-emerald-100 text-emerald-700 border border-emerald-300 shrink-0">PRO</span>
+          class="rc-brand-pro hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-emerald-100 text-emerald-700 border border-emerald-300 shrink-0">PRO</span>
       </div>
     </a>
 
     <!-- Right Controls -->
-    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+    <div class="flex items-center gap-1 sm:gap-2 shrink-0">
       <!-- Security Status Tag (Muted Info — does not compete with Upgrade CTA) -->
       <div id="security-status-chip"
         class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 border border-slate-200 text-slate-600">
@@ -100,7 +100,7 @@
       <!-- Utilities Dropdown Button -->
       <div class="relative">
         <button id="btn-utilities-menu" type="button" title="Workspace Utilities" aria-label="Workspace Utilities"
-          class="h-9 w-9 md:w-auto md:px-3 rounded-xl bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition">
+          class="h-8 w-8 sm:h-9 sm:w-9 md:w-auto md:px-3 rounded-xl bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-900 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition">
           <i class="fa-solid fa-toolbox text-emerald-800"></i>
           <span class="hidden md:inline">Tools</span>
         </button>
@@ -144,7 +144,7 @@
 
       <!-- Admin Button (Only visible when logged in as admin) -->
       <button id="btn-open-admin" type="button" title="Admin Dashboard" aria-label="Admin Dashboard"
-        class="hidden relative h-9 w-9 sm:w-auto sm:px-3 rounded-xl bg-purple-100 hover:bg-purple-200 border border-purple-300 text-purple-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition">
+        class="hidden relative h-8 w-8 sm:h-9 sm:w-auto sm:px-3 rounded-xl bg-purple-100 hover:bg-purple-200 border border-purple-300 text-purple-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition">
         <i class="fa-solid fa-gauge-high"></i>
         <span class="hidden sm:inline">Admin</span>
         <span id="admin-pending-badge"
@@ -153,21 +153,21 @@
 
       <!-- Upgrade / Plan Button -->
       <button id="btn-open-pricing" type="button" title="Upgrade Plan" aria-label="Upgrade Plan"
-        class="h-9 w-9 md:w-auto md:px-3 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition">
+        class="h-8 w-8 sm:h-9 sm:w-9 md:w-auto md:px-3 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition">
         <i class="fa-solid fa-crown text-amber-600"></i>
         <span class="hidden md:inline" id="pricing-btn-label">Upgrade</span>
       </button>
 
       <!-- Auth / Account Button -->
       <button id="btn-open-auth" type="button" title="Account / Sign In" aria-label="Account or Sign In"
-        class="h-9 w-9 sm:w-auto sm:px-3 rounded-xl bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-950 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition">
+        class="h-8 w-8 sm:h-9 sm:w-auto sm:px-3 rounded-xl bg-green-100 hover:bg-green-200 border border-green-300 text-emerald-950 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition">
         <i class="fa-solid fa-user-circle text-emerald-600"></i>
         <span id="auth-btn-label" class="max-w-[96px] truncate hidden sm:inline">Sign In</span>
       </button>
 
       <!-- Primary Download PDF CTA -->
       <button id="btn-download-pdf" type="button" title="Download A4 PDF" aria-label="Download A4 PDF"
-        class="h-9 w-9 sm:w-auto sm:px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/25 transition">
+        class="h-8 w-8 sm:h-9 sm:w-auto sm:px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/25 transition">
         <i class="fa-solid fa-file-arrow-down"></i>
         <span class="hidden sm:inline">Download PDF</span>
       </button>
@@ -194,24 +194,34 @@
     <aside id="editor-pane"
       class="w-full lg:w-[46%] xl:w-[44%] flex flex-col border-r border-slate-200 bg-slate-50/70 overflow-hidden">
 
-      <!-- Editor Primary Tabs (All 4 fit cleanly on 360-390px mobile!) -->
-      <div
-        class="shrink-0 bg-white border-b border-slate-200 px-1.5 sm:px-3 pt-1.5 flex items-center gap-0.5 sm:gap-1">
-        <button data-editor-tab="content"
-          class="editor-tab-btn flex-1 sm:flex-initial justify-center px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-bold border-b-2 border-emerald-600 text-slate-900 whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5">
-          <i class="fa-solid fa-list-check text-emerald-600"></i> Content
+      <!-- Editor Primary Tabs (Smooth swipeable carousel with arrows on mobile) -->
+      <div class="relative shrink-0 bg-white border-b border-slate-200 flex items-center">
+        <button id="editor-tabs-prev" type="button" aria-label="Slide tabs left"
+          class="hidden sm:hidden absolute left-0 top-0 bottom-0 z-10 w-8 bg-gradient-to-r from-white via-white/95 to-transparent text-slate-600 hover:text-emerald-700 flex items-center justify-start pl-1.5 transition">
+          <i class="fa-solid fa-chevron-left text-[10px]"></i>
         </button>
-        <button data-editor-tab="import"
-          class="editor-tab-btn flex-1 sm:flex-initial justify-center px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5">
-          <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i> <span>Auto-Fill</span>
-        </button>
-        <button data-editor-tab="templates"
-          class="editor-tab-btn flex-1 sm:flex-initial justify-center px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5">
-          <i class="fa-solid fa-layer-group text-emerald-600"></i> <span>Templates<span class="hidden sm:inline"> (8)</span></span>
-        </button>
-        <button data-editor-tab="design"
-          class="editor-tab-btn flex-1 sm:flex-initial justify-center px-1.5 sm:px-3 py-2 text-[11px] sm:text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap inline-flex items-center gap-1 sm:gap-1.5">
-          <i class="fa-solid fa-palette text-pink-600"></i> <span>Design<span class="hidden sm:inline"> &amp; Photo</span></span>
+        <div id="editor-tabs-strip"
+          class="flex-1 flex items-center gap-1 overflow-x-auto scroll-smooth snap-x snap-mandatory rc-tabs-strip px-2 sm:px-3 pt-1.5">
+          <button data-editor-tab="content"
+            class="editor-tab-btn shrink-0 snap-start px-3 py-2 text-xs font-bold border-b-2 border-emerald-600 text-slate-900 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-list-check text-emerald-600"></i> Content
+          </button>
+          <button data-editor-tab="import"
+            class="editor-tab-btn shrink-0 snap-start px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-wand-magic-sparkles text-amber-600"></i> <span>Auto-Fill</span>
+          </button>
+          <button data-editor-tab="templates"
+            class="editor-tab-btn shrink-0 snap-start px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-layer-group text-emerald-600"></i> <span>Templates<span class="hidden sm:inline"> (8)</span></span>
+          </button>
+          <button data-editor-tab="design"
+            class="editor-tab-btn shrink-0 snap-start px-3 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap inline-flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-palette text-pink-600"></i> <span>Design<span class="hidden sm:inline"> &amp; Photo</span></span>
+          </button>
+        </div>
+        <button id="editor-tabs-next" type="button" aria-label="Slide tabs right"
+          class="hidden sm:hidden absolute right-0 top-0 bottom-0 z-10 w-8 bg-gradient-to-l from-white via-white/95 to-transparent text-slate-600 hover:text-emerald-700 flex items-center justify-end pr-1.5 transition">
+          <i class="fa-solid fa-chevron-right text-[10px]"></i>
         </button>
       </div>
 
@@ -243,7 +253,7 @@
       <!-- Preview Toolbar (single-row on desktop/tablet, clean wrap with zero overlap on narrow mobile!) -->
       <div
         class="min-h-[2.75rem] sm:h-11 shrink-0 bg-white border-b border-slate-200 px-2 sm:px-2.5 py-1.5 sm:py-0 flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 sm:overflow-x-auto rc-tabs-strip">
-        <div class="flex items-center gap-1 min-w-0 shrink-0 flex-nowrap overflow-x-auto rc-tabs-strip max-w-full">
+        <div class="flex items-center gap-1 min-w-0 shrink-0 flex-wrap sm:flex-nowrap max-w-full">
           <span id="preview-tpl-name"
             class="hidden xl:inline text-[11px] font-bold text-slate-900 truncate max-w-[92px] shrink-0 mr-0.5">Modern Split</span>
           <span id="preview-tpl-badge"
@@ -553,7 +563,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 
   <!-- Ordered Application Modules -->
-  <script src="src/js/core/config.js?v=4.12"></script>
+  <script src="src/js/core/config.js?v=4.41"></script>
   <script src="src/js/core/utils.js?v=4.12"></script>
   <script src="src/js/data/departments.js?v=4.32"></script>
   <script src="src/js/features/parser.js?v=4.19"></script>
@@ -563,12 +573,12 @@
   <script src="src/js/features/ats-suite.js?v=4.20"></script>
   <script src="src/js/services/notifications.js?v=4.12"></script>
   <script src="src/js/services/i18n.js?v=4.12"></script>
-  <script src="src/js/services/auth.js?v=4.36"></script>
+  <script src="src/js/services/auth.js?v=4.41"></script>
   <script src="src/js/services/firebase-sync.js?v=4.12"></script>
-  <script src="src/js/services/security.js?v=4.31"></script>
+  <script src="src/js/services/security.js?v=4.42"></script>
   <script src="src/js/services/admin.js?v=4.12"></script>
   <script src="src/js/services/pwa.js?v=4.12" defer></script>
-  <script src="src/js/app.js?v=4.36"></script>
+  <script src="src/js/app.js?v=4.41"></script>
 </body>
 
 </html>

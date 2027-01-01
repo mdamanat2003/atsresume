@@ -152,9 +152,28 @@
     return false;
   }
 
+  function getEndOfSameDayISO() {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999).toISOString();
+  }
+
+  function isSinglePassActive(user) {
+    if (!user) return false;
+    if (!user.singlePassExpiry) return false;
+    if (Number(user.singlePassCredits || 0) <= 0) return false;
+    return new Date(user.singlePassExpiry).getTime() > Date.now();
+  }
+
+  function getRemainingCredits(user) {
+    if (!user) return 0;
+    const general = Math.max(0, Number(user.credits || 0));
+    const sameDay = isSinglePassActive(user) ? Math.max(0, Number(user.singlePassCredits || 0)) : 0;
+    return general + sameDay;
+  }
+
   function hasCredits(user) {
     if (!user) return false;
-    return Number(user.credits || 0) > 0;
+    return getRemainingCredits(user) > 0;
   }
 
   const FREE_BRANDED_DEVICE_KEY = 'rc_free_branded_used_v1';
@@ -215,7 +234,11 @@
       return { text: '1 Month Pro', tone: 'pro' };
     }
     if (hasCredits(user)) {
-      return { text: user.credits + ' PDF Credit' + (user.credits > 1 ? 's' : ''), tone: 'credit' };
+      const total = getRemainingCredits(user);
+      if (isSinglePassActive(user) && Number(user.credits || 0) <= 0) {
+        return { text: 'Today: ' + user.singlePassCredits + ' PDF' + (user.singlePassCredits > 1 ? 's' : '') + ' left', tone: 'credit' };
+      }
+      return { text: total + ' PDF Credit' + (total > 1 ? 's' : ''), tone: 'credit' };
     }
     return { text: 'Free Plan', tone: 'free' };
   }
@@ -347,10 +370,12 @@
     const now = Date.now();
     const user = users[idx];
     if (plan.id === 'single') {
-      user.credits = (Number(user.credits) || 0) + 1;
+      const addCredits = Math.max(1, Number(plan.credits) || 3);
+      user.singlePassCredits = (isSinglePassActive(user) ? Number(user.singlePassCredits || 0) : 0) + addCredits;
+      user.singlePassExpiry = getEndOfSameDayISO();
       if (!isSubscriptionActive(user)) {
         user.plan = 'single';
-        user.planLabel = 'Single Pass';
+        user.planLabel = 'Same-Day Pass (' + user.singlePassCredits + ' left)';
       }
     } else {
       const baseTime = (user.subscriptionExpiry && new Date(user.subscriptionExpiry).getTime() > now)
@@ -391,16 +416,39 @@
     user.downloads = (Number(user.downloads) || 0) + 1;
 
     // Consume 1 credit if user is not admin and not on active unlimited subscription
-    if (user.role !== 'admin' && !isSubscriptionActive(user) && Number(user.credits) > 0) {
-      user.credits = Math.max(0, Number(user.credits) - 1);
-      if (user.credits === 0 && user.plan === 'single') {
-        user.plan = 'free';
-        user.planLabel = 'Free';
+    // Same-day ₹19 pass credits are consumed first (since they expire at midnight)
+    const patch = { downloads: user.downloads };
+    if (user.role !== 'admin' && !isSubscriptionActive(user)) {
+      if (isSinglePassActive(user)) {
+        user.singlePassCredits = Math.max(0, Number(user.singlePassCredits) - 1);
+        patch.singlePassCredits = user.singlePassCredits;
+        if (user.singlePassCredits === 0) {
+          user.singlePassExpiry = null;
+          patch.singlePassExpiry = null;
+          if (Number(user.credits || 0) <= 0 && user.plan === 'single') {
+            user.plan = 'free';
+            user.planLabel = 'Free';
+            patch.plan = 'free';
+            patch.planLabel = 'Free';
+          }
+        } else if (user.plan === 'single') {
+          user.planLabel = 'Same-Day Pass (' + user.singlePassCredits + ' left)';
+          patch.planLabel = user.planLabel;
+        }
+      } else if (Number(user.credits) > 0) {
+        user.credits = Math.max(0, Number(user.credits) - 1);
+        patch.credits = user.credits;
+        if (user.credits === 0 && user.plan === 'single') {
+          user.plan = 'free';
+          user.planLabel = 'Free';
+          patch.plan = 'free';
+          patch.planLabel = 'Free';
+        }
       }
     }
     saveUsers(users);
     if (cloudReady()) {
-      global.RC.cloud.syncUserPatch(user.id, { downloads: user.downloads });
+      global.RC.cloud.syncUserPatch(user.id, patch);
     }
     notifyChange();
   }
@@ -447,10 +495,12 @@
     usr.plan = 'free';
     usr.planLabel = 'Free';
     usr.credits = 0;
+    usr.singlePassCredits = 0;
+    usr.singlePassExpiry = null;
     usr.subscriptionExpiry = null;
     saveUsers(users);
     if (cloudReady()) {
-      global.RC.cloud.syncUserPatch(usr.id, { plan: 'free', planLabel: 'Free', credits: 0, subscriptionExpiry: null });
+      global.RC.cloud.syncUserPatch(usr.id, { plan: 'free', planLabel: 'Free', credits: 0, singlePassCredits: 0, singlePassExpiry: null, subscriptionExpiry: null });
     }
     notifyChange();
     return { ok: true, user: usr };
@@ -713,10 +763,12 @@
 
     const now = Date.now();
     if (plan.id === 'single') {
-      usr.credits = (Number(usr.credits) || 0) + 1;
+      const addCredits = Math.max(1, Number(plan.credits) || 3);
+      usr.singlePassCredits = (isSinglePassActive(usr) ? Number(usr.singlePassCredits || 0) : 0) + addCredits;
+      usr.singlePassExpiry = getEndOfSameDayISO();
       if (!isSubscriptionActive(usr)) {
         usr.plan = 'single';
-        usr.planLabel = 'Single Resume Pass';
+        usr.planLabel = 'Same-Day Pass (' + usr.singlePassCredits + ' left)';
       }
     } else {
       const baseTime = (usr.subscriptionExpiry && new Date(usr.subscriptionExpiry).getTime() > now)
@@ -734,7 +786,14 @@
     saveUsers(users);
     savePayments(payments);
     if (cloudReady()) {
-      global.RC.cloud.syncUserPatch(usr.id, { plan: usr.plan, planLabel: usr.planLabel, credits: usr.credits, subscriptionExpiry: usr.subscriptionExpiry });
+      global.RC.cloud.syncUserPatch(usr.id, {
+        plan: usr.plan,
+        planLabel: usr.planLabel,
+        credits: usr.credits,
+        singlePassCredits: usr.singlePassCredits || 0,
+        singlePassExpiry: usr.singlePassExpiry || null,
+        subscriptionExpiry: usr.subscriptionExpiry
+      });
       global.RC.cloud.syncPaymentDoc(txn);
     }
     notifyChange();
@@ -840,6 +899,8 @@
     updateSettings: updateSettings,
     getCurrentUser: getCurrentUser,
     isSubscriptionActive: isSubscriptionActive,
+    isSinglePassActive: isSinglePassActive,
+    getRemainingCredits: getRemainingCredits,
     hasCredits: hasCredits,
     canDownloadPdf: canDownloadPdf,
     canUseFreeBrandedPdf: canUseFreeBrandedPdf,

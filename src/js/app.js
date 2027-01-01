@@ -191,22 +191,20 @@
     if (nameEl) nameEl.textContent = tpl.name;
     if (badgeEl) {
       badgeEl.textContent = tpl.badge;
-      badgeEl.className = tpl.hasPhoto
-        ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 shrink-0'
-        : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 shrink-0';
+      badgeEl.className = 'hidden 2xl:inline-flex text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-300 shrink-0 whitespace-nowrap';
     }
 
     if (onePageBtn && onePageTxt && fitResult) {
       if (!fitOn) {
         onePageTxt.textContent = fitResult.pages > 1 ? (fitResult.pages + ' Pages (A4)') : 'Multi-Page (1p)';
-        onePageBtn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition shrink-0';
+        onePageBtn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition shrink-0 whitespace-nowrap';
       } else if (fitResult.fitted) {
         const pct = Math.round(fitResult.scale * 100);
         onePageTxt.textContent = pct < 99 ? ('1-Page ✓ ' + pct + '%') : '1-Page ✓';
-        onePageBtn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition shrink-0';
+        onePageBtn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition shrink-0 whitespace-nowrap';
       } else {
         onePageTxt.textContent = fitResult.pages + ' Pages (Switch?)';
-        onePageBtn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 transition shrink-0';
+        onePageBtn.className = 'inline-flex items-center gap-1 text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 transition shrink-0 whitespace-nowrap';
       }
     }
 
@@ -368,7 +366,12 @@
       } else if (auth.isSubscriptionActive(user)) {
         pricingLabel.textContent = user.plan === 'yearly' ? '1 Year Pro' : (user.plan === 'weekly' ? '1 Week Pro' : '1 Month Pro');
       } else if (auth.hasCredits(user)) {
-        pricingLabel.textContent = user.credits + ' Credit' + (user.credits > 1 ? 's' : '');
+        const rem = auth.getRemainingCredits ? auth.getRemainingCredits(user) : Number(user.credits || 0);
+        if (auth.isSinglePassActive && auth.isSinglePassActive(user) && Number(user.credits || 0) <= 0) {
+          pricingLabel.textContent = rem + ' Left Today';
+        } else {
+          pricingLabel.textContent = rem + ' Credit' + (rem > 1 ? 's' : '');
+        }
       } else {
         pricingLabel.textContent = 'Upgrade';
       }
@@ -377,14 +380,32 @@
     sec.apply();
   }
 
+  // ---------- Mobile Editor Tabs Carousel Controls ----------
+  function updateEditorTabsArrows() {
+    const strip = document.getElementById('editor-tabs-strip');
+    const prevBtn = document.getElementById('editor-tabs-prev');
+    const nextBtn = document.getElementById('editor-tabs-next');
+    if (!strip || !prevBtn || !nextBtn) return;
+    const maxScroll = strip.scrollWidth - strip.clientWidth;
+    const hasOverflow = maxScroll > 4;
+    prevBtn.classList.toggle('hidden', !hasOverflow || strip.scrollLeft <= 4);
+    nextBtn.classList.toggle('hidden', !hasOverflow || strip.scrollLeft >= maxScroll - 4);
+  }
+
   // ---------- Tab Switching ----------
   function switchTab(tabId) {
     state.activeTab = tabId;
     document.querySelectorAll('.editor-tab-btn').forEach(function (btn) {
       const active = btn.getAttribute('data-editor-tab') === tabId;
-      btn.className = 'editor-tab-btn px-3 py-2 text-xs whitespace-nowrap inline-flex items-center gap-1.5 border-b-2 transition ' +
-        (active ? 'font-bold border-emerald-600 text-emerald-950' : 'font-semibold border-transparent text-emerald-700 hover:text-emerald-900');
+      btn.className = 'editor-tab-btn shrink-0 snap-start px-3 py-2 text-xs whitespace-nowrap inline-flex items-center gap-1.5 border-b-2 transition ' +
+        (active ? 'font-bold border-emerald-600 text-slate-900' : 'font-semibold border-transparent text-slate-600 hover:text-slate-900');
+      if (active && typeof btn.scrollIntoView === 'function') {
+        try {
+          btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        } catch (e) {}
+      }
     });
+    updateEditorTabsArrows();
 
     ['content', 'import', 'templates', 'design'].forEach(function (t) {
       const panel = document.getElementById('tab-' + t + '-panel');
@@ -2603,10 +2624,10 @@
     body.innerHTML =
       freeCardHtml +
       '<div class="bg-emerald-50 border border-emerald-300 rounded-xl p-3 mb-4 flex flex-col sm:flex-row sm:items-center gap-2.5">' +
-        '<div class="flex items-center gap-2 text-xs font-bold text-emerald-900 shrink-0">' +
+        '<div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 text-xs font-bold text-emerald-900 shrink-0">' +
           '<i class="fa-solid fa-ticket text-emerald-600"></i>' +
-          '<span>Have a Coupon / Token?</span>' +
-          '<span class="text-[10px] font-semibold text-emerald-700 bg-white border border-emerald-200 px-1.5 py-0.5 rounded-full">1 Clean PDF</span>' +
+          '<span class="whitespace-nowrap">Have a Coupon / Token?</span>' +
+          '<span class="text-[10px] font-semibold text-emerald-700 bg-white border border-emerald-200 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">1 Clean PDF</span>' +
         '</div>' +
         '<div class="flex gap-2 flex-1">' +
           '<input id="pricing-token-input" class="rc-input font-mono uppercase text-xs py-1.5 flex-1" value="' + u.escapeHtml(state.pendingTokenCode || '') + '" placeholder="e.g. WELCOME-1PDF" />' +
@@ -3335,6 +3356,26 @@
       });
     });
 
+    // Editor tabs horizontal carousel arrows (mobile swipe + tap to slide)
+    const tabStrip = document.getElementById('editor-tabs-strip');
+    const tabPrev = document.getElementById('editor-tabs-prev');
+    const tabNext = document.getElementById('editor-tabs-next');
+    if (tabStrip) {
+      tabStrip.addEventListener('scroll', updateEditorTabsArrows, { passive: true });
+      window.addEventListener('resize', updateEditorTabsArrows);
+      if (tabPrev) {
+        tabPrev.addEventListener('click', function () {
+          tabStrip.scrollBy({ left: -140, behavior: 'smooth' });
+        });
+      }
+      if (tabNext) {
+        tabNext.addEventListener('click', function () {
+          tabStrip.scrollBy({ left: 140, behavior: 'smooth' });
+        });
+      }
+      setTimeout(updateEditorTabsArrows, 120);
+    }
+
     // Header department select
     const hdrDept = document.getElementById('header-department-select');
     if (hdrDept) {
@@ -3467,7 +3508,7 @@
     document.getElementById('zoom-out').addEventListener('click', function () {
       const cur = state.zoomMode === 'fit' ? computeFitZoom() : state.zoomValue;
       state.zoomMode = 'manual';
-      state.zoomValue = Math.max(0.3, cur - 0.1);
+      state.zoomValue = Math.max(0.82, Number((cur - 0.1).toFixed(2)));
       applyZoom();
     });
     document.getElementById('zoom-fit').addEventListener('click', function () {

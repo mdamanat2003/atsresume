@@ -270,9 +270,7 @@ font[style*="vertical-align"] {
   position: absolute;
   inset: 0;
   z-index: 40;
-  background: rgba(220, 252, 231, 0.82);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: #ecfdf5;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -283,6 +281,12 @@ font[style*="vertical-align"] {
 }
 #preview-blur-shield.hidden {
   display: none !important;
+}
+/* Instant 0ms hide of underlying resume text whenever shield activates (beats bleed-through!) */
+#preview-stage.rc-shield-active #resume-preview-root,
+#preview-stage.rc-shield-active #preview-watermark {
+  opacity: 0 !important;
+  visibility: hidden !important;
 }
 
 /* Strict @media print Lock */

@@ -24,10 +24,10 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
     const svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="240" viewBox="0 0 360 240">' +
-        '<g transform="rotate(-26 180 120)">' +
-          '<text x="180" y="110" text-anchor="middle" fill="rgba(15,23,42,0.065)" font-family="Inter,Arial,sans-serif" font-size="13.5" font-weight="700" letter-spacing="1.8">' + safe + '</text>' +
-          '<text x="180" y="130" text-anchor="middle" fill="rgba(5,150,105,0.075)" font-family="Inter,Arial,sans-serif" font-size="9.5" font-weight="600" letter-spacing="2.2">UPGRADE FOR CLEAN PDF</text>' +
+      '<svg xmlns="http://www.w3.org/2000/svg" width="290" height="190" viewBox="0 0 290 190">' +
+        '<g transform="rotate(-26 145 95)">' +
+          '<text x="145" y="88" text-anchor="middle" fill="rgba(15,23,42,0.18)" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="800" letter-spacing="1.6">' + safe + '</text>' +
+          '<text x="145" y="106" text-anchor="middle" fill="rgba(5,150,105,0.20)" font-family="Inter,Arial,sans-serif" font-size="9" font-weight="700" letter-spacing="2">UPGRADE FOR CLEAN PDF</text>' +
         '</g>' +
       '</svg>';
     return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
@@ -53,9 +53,11 @@
     // Toggle global body class for @media print lock
     document.body.classList.toggle('rc-print-locked', locked);
 
+    const shieldOn = locked && settings.blurShieldEnabled && blurActive;
     if (previewPane) {
       previewPane.classList.toggle('rc-protected-preview', locked);
       previewPane.classList.toggle('rc-unlocked-preview', !locked);
+      previewPane.classList.toggle('rc-shield-active', shieldOn);
     }
 
     if (wmOverlay) {
@@ -69,7 +71,7 @@
     }
 
     if (blurShield) {
-      if (locked && settings.blurShieldEnabled && blurActive) {
+      if (shieldOn) {
         blurShield.classList.remove('hidden');
       } else {
         blurShield.classList.add('hidden');
@@ -126,15 +128,27 @@
       });
     }
 
-    // Intercept shortcuts globally when locked
-    document.addEventListener('keydown', function (e) {
+    function setShieldImmediate(on) {
+      const auth = global.RC.auth;
+      if (!auth || auth.isPreviewUnlocked()) return;
+      if (!auth.getSettings().blurShieldEnabled) return;
+      if (blurActive === on) return;
+      blurActive = on;
+      const previewEl = document.getElementById('preview-stage');
+      const shieldEl = document.getElementById('preview-blur-shield');
+      if (previewEl) previewEl.classList.toggle('rc-shield-active', on);
+      if (shieldEl) shieldEl.classList.toggle('hidden', !on);
+    }
+
+    const handleCaptureShortcut = function (e) {
       if (!isLocked()) return;
       const key = String(e.key || '').toLowerCase();
       const ctrlOrMeta = e.ctrlKey || e.metaKey;
 
-      // PrintScreen
+      // PrintScreen (some Windows builds only fire keyup, so listen on both!)
       if (key === 'printscreen' || e.keyCode === 44) {
         e.preventDefault();
+        setShieldImmediate(true);
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText('AwsmResume — Upgrade to download watermark-free PDF.');
@@ -144,10 +158,18 @@
         return;
       }
 
+      // Preemptively shield on Meta/Win/Super + Shift (before S/3/4/5 finishes capture)
+      if ((key === 'meta' || key === 'os') || (e.metaKey && e.shiftKey)) {
+        setShieldImmediate(true);
+        triggerTemporaryShield('');
+        return;
+      }
+
       // Ctrl/Cmd + P (Print)
       if (ctrlOrMeta && key === 'p') {
         e.preventDefault();
         e.stopPropagation();
+        setShieldImmediate(true);
         global.RC.utils.toast('Direct printing is locked. Use Download PDF after upgrading.', 'warning', 3000);
         if (global.RC.app && global.RC.app.handleBlockedExport) {
           global.RC.app.handleBlockedExport();
@@ -155,23 +177,43 @@
         return;
       }
 
-      // Ctrl/Cmd + S or Ctrl+Shift+S (Save / Screenshot)
+      // Ctrl/Cmd + S (Save) or Ctrl+Shift+S (Browser Screenshot)
       if (ctrlOrMeta && key === 's') {
         e.preventDefault();
         e.stopPropagation();
+        setShieldImmediate(true);
         global.RC.utils.toast('Saving preview is disabled for free plans. Upgrade to download PDF.', 'warning', 2800);
         return;
       }
 
       // Win+Shift+S / Cmd+Shift+3/4/5 deterrence
       if ((e.metaKey && e.shiftKey && ['3', '4', '5', 's'].indexOf(key) !== -1) || (e.ctrlKey && e.shiftKey && key === 's')) {
+        setShieldImmediate(true);
         triggerTemporaryShield('Screen capture shortcut detected. Preview temporarily shielded.');
       }
-    }, true);
+    };
+
+    // Intercept shortcuts globally on both keydown & keyup (PrintScreen often only fires keyup on Windows!)
+    document.addEventListener('keydown', handleCaptureShortcut, true);
+    document.addEventListener('keyup', handleCaptureShortcut, true);
+
+    // Preemptively shield preview when cursor leaves browser viewport (e.g. clicking Lightshot / Screenshot extensions or Taskbar Snipping Tool!)
+    document.addEventListener('mouseleave', function (e) {
+      if (!isLocked()) return;
+      if (e.relatedTarget === null && (e.clientY <= 2 || e.clientX <= 2 || e.clientX >= window.innerWidth - 2 || e.clientY >= window.innerHeight - 2)) {
+        setShieldImmediate(true);
+      }
+    });
+    document.addEventListener('mouseenter', function () {
+      if (blurActive && document.hasFocus() && !document.hidden) {
+        setShieldImmediate(false);
+      }
+    });
 
     // Block Ctrl+P via beforeprint safety net
     window.addEventListener('beforeprint', function () {
       if (isLocked()) {
+        setShieldImmediate(true);
         global.RC.utils.toast('Printing is blocked on unpaid previews.', 'error', 3000);
       }
     });
@@ -181,15 +223,12 @@
       if (!isLocked()) return;
       const settings = global.RC.auth.getSettings();
       if (!settings.blurShieldEnabled) return;
-      // Don't blur if user is interacting with a browser prompt/modal inside the app or file picker
-      blurActive = true;
-      apply();
+      setShieldImmediate(true);
     });
 
     window.addEventListener('focus', function () {
       if (blurActive) {
-        blurActive = false;
-        apply();
+        setShieldImmediate(false);
       }
     });
 
@@ -197,8 +236,7 @@
       if (!isLocked()) return;
       const settings = global.RC.auth.getSettings();
       if (!settings.blurShieldEnabled) return;
-      blurActive = document.hidden;
-      apply();
+      setShieldImmediate(document.hidden);
     });
 
     apply();

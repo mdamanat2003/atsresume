@@ -59,19 +59,19 @@
     PLANS: [
       {
         id: 'single',
-        name: 'Single Resume Pass',
+        name: 'Same-Day 3-Resume Pass',
         price: 19,
         currency: '₹',
-        period: 'one-time',
-        credits: 1,
-        durationDays: 0,
-        badge: 'Quick Download',
-        tagline: '1 clean, selectable A4 PDF resume download',
+        period: 'same day',
+        credits: 3,
+        durationDays: 1,
+        badge: 'Best Starter',
+        tagline: 'Edit & download up to 3 clean A4 PDF resumes on the same day',
         features: [
-          '1 Vector Text-Selectable PDF',
+          '3 Clean Vector A4 PDF Downloads',
+          'Same-Day Edit & Download (till midnight)',
           'Clickable Links (Email, LinkedIn, GitHub)',
-          'All 8 Photo & ATS Templates',
-          'Watermark Removed for Export'
+          'All 8 Photo & ATS Templates'
         ]
       },
       {
