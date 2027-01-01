@@ -484,34 +484,56 @@
     const summaryText = String(resume.summary || '').trim();
     const summaryWords = summaryText ? summaryText.split(/\s+/).length : 0;
 
-    const allBullets = [];
-    (resume.experience || []).forEach(function (e) { (e.bullets || []).forEach(function (b) { if (String(b).trim()) allBullets.push(String(b).trim()); }); });
-    (resume.projects || []).forEach(function (pr) {
-      if (pr.description && String(pr.description).trim()) allBullets.push(String(pr.description).trim());
-      (pr.bullets || []).forEach(function (b) { if (String(b).trim()) allBullets.push(String(b).trim()); });
+    const bulletEntries = [];
+    (resume.experience || []).forEach(function (e, eIdx) {
+      const label = e.title || e.role || e.company || ('Role #' + (eIdx + 1));
+      (e.bullets || []).forEach(function (b, bIdx) {
+        const t = String(b || '').trim();
+        if (t) bulletEntries.push({ text: t, where: 'Experience • ' + label + ' (Bullet #' + (bIdx + 1) + ')', words: t.split(/\s+/).length });
+      });
+    });
+    (resume.projects || []).forEach(function (pr, pIdx) {
+      const label = pr.title || pr.name || ('Project #' + (pIdx + 1));
+      if (pr.description && String(pr.description).trim()) {
+        const t = String(pr.description).trim();
+        bulletEntries.push({ text: t, where: 'Project • ' + label + ' (Description)', words: t.split(/\s+/).length });
+      }
+      (pr.bullets || []).forEach(function (b, bIdx) {
+        const t = String(b || '').trim();
+        if (t) bulletEntries.push({ text: t, where: 'Project • ' + label + ' (Bullet #' + (bIdx + 1) + ')', words: t.split(/\s+/).length });
+      });
     });
 
-    const metricBullets = allBullets.filter(function (b) {
+    function shortSnippet(text) {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      return clean.length > 42 ? (clean.slice(0, 42) + '...') : clean;
+    }
+
+    const allBullets = bulletEntries.map(function (be) { return be.text; });
+    const hasMetricRe = function (b) {
       return /\d+\s*(%|x|\+|k|l|cr|m|hrs?|hours?|days?|weeks?|months?|users?|records?|leads?|clients?|₹|\$)/i.test(b) || /[₹$]\s*\d/.test(b);
-    });
-    const strongVerbBullets = allBullets.filter(function (b) {
-      const first = b.replace(/^[-•*]\s*/, '').split(/\s+/)[0].replace(/[^a-z]/gi, '').toLowerCase();
+    };
+    const metricBullets = bulletEntries.filter(function (be) { return hasMetricRe(be.text); });
+    const missingMetricEntries = bulletEntries.filter(function (be) { return !hasMetricRe(be.text); });
+    const strongVerbBullets = bulletEntries.filter(function (be) {
+      const first = be.text.replace(/^[-•*]\s*/, '').split(/\s+/)[0].replace(/[^a-z]/gi, '').toLowerCase();
       return STRONG_VERBS.has(first);
     });
-    const longBullets = allBullets.filter(function (b) { return b.split(/\s+/).length > 32; });
+    const longBullets = bulletEntries.filter(function (be) { return be.words > 32; });
 
     // Detect repeated starting words (3+ times)
     const starterFreq = {};
-    allBullets.forEach(function (b) {
-      const first = b.replace(/^[-•*]\s*/, '').split(/\s+/)[0].replace(/[^a-z]/gi, '').toLowerCase();
+    bulletEntries.forEach(function (be) {
+      const first = be.text.replace(/^[-•*]\s*/, '').split(/\s+/)[0].replace(/[^a-z]/gi, '').toLowerCase();
       if (first.length >= 3) starterFreq[first] = (starterFreq[first] || 0) + 1;
     });
     const repeatedStarters = Object.keys(starterFreq).filter(function (w) { return starterFreq[w] >= 3; });
 
     // Weak words inside bullets
-    const weakCount = allBullets.filter(function (b) {
-      return WEAK_STARTERS.some(function (w) { return w.re.test(b); });
-    }).length;
+    const weakEntries = bulletEntries.filter(function (be) {
+      return WEAK_STARTERS.some(function (w) { return w.re.test(be.text); });
+    });
+    const weakCount = weakEntries.length;
 
     const spellIssues = (global.RC.spellcheck && typeof global.RC.spellcheck.scanResume === 'function')
       ? global.RC.spellcheck.scanResume(resume).length
@@ -524,6 +546,18 @@
                          (resume.projects || []).some(function (pr) { return pr.title || pr.name; });
 
     const hasAnyContent = Boolean(hasContact || summaryWords || skills.length || allBullets.length || hasEdu || hasExpOrProj);
+
+    const longDetail = longBullets.length
+      ? (longBullets.length + ' bullet(s) exceed 32 words — split into 2 short lines: ' +
+         longBullets.slice(0, 3).map(function (be) { return be.where + ' [' + be.words + 'w: "' + shortSnippet(be.text) + '"]'; }).join(' • ') +
+         (longBullets.length > 3 ? (' (+' + (longBullets.length - 3) + ' more)') : '') + '. ')
+      : '';
+    const metricHint = (metricBullets.length < 2 && missingMetricEntries.length)
+      ? (' Add in: ' + missingMetricEntries.slice(0, 2).map(function (be) { return be.where; }).join('; ') + (missingMetricEntries.length > 2 ? (' (+' + (missingMetricEntries.length - 2) + ' more)') : '') + '.')
+      : '';
+    const weakHint = weakEntries.length
+      ? (' Fix in: ' + weakEntries.slice(0, 2).map(function (be) { return be.where + ' ("' + shortSnippet(be.text) + '")'; }).join('; ') + (weakEntries.length > 2 ? (' (+' + (weakEntries.length - 2) + ' more)') : '') + '.')
+      : '';
 
     const items = [
       {
@@ -555,7 +589,7 @@
       {
         title: 'Measurable Metrics & Numbers (%, ₹, +, counts)',
         status: metricBullets.length >= 2 ? 'pass' : (metricBullets.length === 1 ? 'warn' : 'fail'),
-        detail: metricBullets.length + ' / ' + Math.max(1, allBullets.length) + ' bullets include numbers. ' + (metricBullets.length >= 2 ? 'Recruiters love quantified impact!' : 'Use Bullet Enhancer to add metrics like 35%, 500+, ₹2L+.'),
+        detail: metricBullets.length + ' / ' + Math.max(1, allBullets.length) + ' bullets include numbers. ' + (metricBullets.length >= 2 ? 'Recruiters love quantified impact!' : ('Use Bullet Enhancer to add metrics like 35%, 500+, ₹2L+.' + metricHint)),
         weight: 18
       },
       {
@@ -566,7 +600,7 @@
         detail: allBullets.length === 0
           ? 'Add experience or project highlights beginning with strong action verbs.'
           : (weakCount > 0
-            ? weakCount + ' bullet(s) start with weak phrasing (e.g. "made", "worked on", "helped").'
+            ? (weakCount + ' bullet(s) start with weak phrasing (e.g. "made", "worked on", "helped").' + weakHint)
             : (strongVerbBullets.length + ' / ' + allBullets.length + ' bullets begin with strong action verbs.')),
         weight: 12
       },
@@ -577,7 +611,7 @@
           : ((longBullets.length === 0 && repeatedStarters.length === 0) ? 'pass' : 'warn'),
         detail: allBullets.length === 0
           ? 'No bullet points found to evaluate readability.'
-          : ((longBullets.length ? longBullets.length + ' bullet(s) exceed 32 words. ' : '') +
+          : (longDetail +
              (repeatedStarters.length ? 'Repeated starter(s): ' + repeatedStarters.join(', ') + '.' : (!longBullets.length ? 'Clean, punchy & varied bullets.' : ''))),
         weight: 8
       },

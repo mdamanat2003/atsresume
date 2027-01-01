@@ -32,13 +32,13 @@
 
   // Section header definitions (strict matching only)
   const HEADER_MAP = [
-    { key: 'summary', re: /^(?:professional\s+summary|executive\s+summary|career\s+summary|profile\s+summary|career\s+objective|objective|summary|profile|about\s+me|professional\s+profile|clinical\s+summary|academic\s+profile|growth\s+summary)$/i },
-    { key: 'skills', re: /^(?:technical\s+skills|core\s+skills|key\s+skills|skills\s*(?:&|and)\s*competencies|core\s+competencies|competencies|areas\s+of\s+expertise|skills|tech\s+stack|tools\s*(?:&|and)\s*technologies|technologies|clinical\s+skills|technical\s+proficiencies|proficiencies|skills\s+summary)$/i },
-    { key: 'experience', re: /^(?:work\s+experience|professional\s+experience|employment\s+history|employment|career\s+history|career\s+experience|experience|relevant\s+experience|internships?\s*(?:&|and)\s*experience|internships?|clinical\s+experience(?:\s*(?:&|and)\s*rotations)?|teaching\s+(?:experience|positions)|engineering\s+experience)$/i },
-    { key: 'education', re: /^(?:education|academic\s+qualifications?|academic\s+background|educational\s+qualifications?|academics|qualifications?|medical\s+education(?:\s*(?:&|and)\s*training)?)$/i },
-    { key: 'projects', re: /^(?:key\s+projects|academic\s*(?:&|and)\s*personal\s+projects|personal\s+projects|projects|selected\s+projects|notable\s+projects|research\s+projects|publications\s*(?:&|and)\s*research|campaigns\s*(?:&|and)\s*case\s+studies|industrial\s+projects|case\s+studies)$/i },
-    { key: 'certifications', re: /^(?:certifications?\s*(?:&|and)\s*licenses?|licenses?\s*(?:&|and)\s*certifications?|certifications?|certificates?|courses?\s*(?:&|and)\s*certifications?|professional\s+certifications?|medical\s+licenses?|awards?\s*(?:&|and)\s*certifications?|certifications?\s*(?:&|and)\s*courses?|training\s*(?:&|and)\s*certifications?)$/i },
-    { key: 'languages', re: /^(?:languages?\s+known|spoken\s+languages?|languages?\s+spoken|languages?)$/i },
+    { key: 'summary', re: /^(?:professional\s+summary|executive\s+summary|executive\s+profile|career\s+summary|career\s+profile|profile\s+summary|resume\s+summary|career\s+objective|professional\s+objective|objective|summary|profile|personal\s+profile|personal\s+statement|about\s+me|professional\s+profile|clinical\s+summary|academic\s+profile|growth\s+summary)$/i },
+    { key: 'skills', re: /^(?:technical\s+skills|technical\s+expertise|technical\s+knowledge|core\s+skills|key\s+skills|professional\s+skills|soft\s+skills|hard\s+skills|it\s+skills|computer\s+skills|skills\s*(?:&|and)\s*(?:competencies|expertise|abilities)|core\s+competencies|competencies|areas\s+of\s+expertise|expertise|skills|tech\s+stack|tools\s*(?:&|and)\s*technologies|technologies|clinical\s+skills|technical\s+proficiencies|proficiencies|skills\s+summary)$/i },
+    { key: 'experience', re: /^(?:work\s+experience|work\s+history|job\s+history|professional\s+experience|employment\s+history|employment|career\s+history|career\s+background|career\s+experience|experience\s+summary|experience|relevant\s+experience|industry\s+experience|practical\s+experience|internships?\s*(?:&|and)\s*experience|internships?|clinical\s+experience(?:\s*(?:&|and)\s*rotations)?|hospital\s+experience|teaching\s+(?:experience|positions)|academic\s+experience|engineering\s+experience)$/i },
+    { key: 'education', re: /^(?:education(?:\s*(?:&|and)\s*qualifications?)?|academic\s+qualifications?|academic\s+background|academic\s+history|academic\s+details|educational\s+qualifications?|educational\s+background|scholastic\s+record|academics|qualifications?|medical\s+education(?:\s*(?:&|and)\s*training)?)$/i },
+    { key: 'projects', re: /^(?:key\s+projects|major\s+projects?|mini\s+projects?|software\s+projects?|project\s+work|academic\s*(?:&|and)\s*personal\s+projects|personal\s+projects|projects|selected\s+projects|notable\s+projects|research\s+projects|publications\s*(?:&|and)\s*research|campaigns\s*(?:&|and)\s*case\s+studies|industrial\s+projects|case\s+studies)$/i },
+    { key: 'certifications', re: /^(?:certifications?\s*(?:&|and)\s*licenses?|licenses?\s*(?:&|and)\s*certifications?|certifications?|certificates?|courses?\s*(?:&|and)\s*certifications?|certificates?\s*(?:&|and)\s*courses?|professional\s+certifications?|medical\s+licenses?|awards?\s*(?:&|and)\s*certifications?|certifications?\s*(?:&|and)\s*awards?|certifications?\s*(?:&|and)\s*courses?|certifications?\s*(?:&|and)\s*training|training\s*(?:&|and)\s*certifications?)$/i },
+    { key: 'languages', re: /^(?:languages?\s+known|known\s+languages?|spoken\s+languages?|languages?\s+spoken|language\s+(?:skills?|proficiency)|linguistic\s+skills?|languages?)$/i },
     { key: 'additional', re: /^(?:additional\s+information|additional\s+details|other\s+information|miscellaneous|personal\s+details)$/i }
   ];
 
@@ -635,21 +635,21 @@
   function parseCertificationsBlock(lines) {
     const out = [];
     const joined = lines.join('\n');
-    const cleanLines = lines.map(function (l) {
-      return l.replace(/^[•●▪▸►\-*]\s*/, '').replace(/^certifications?\s*[:\-–]\s*/i, '').trim();
-    }).filter(Boolean);
+    const rawNonEmpty = lines.filter(function (l) { return String(l || '').trim().length > 0; });
 
-    if (cleanLines.length === 1 && cleanLines[0].indexOf(',') !== -1) {
-      return parseCertificationsFromInline(cleanLines[0]);
+    if (rawNonEmpty.length === 1 && rawNonEmpty[0].indexOf(',') !== -1) {
+      return parseCertificationsFromInline(rawNonEmpty[0].replace(/^[•●▪▸►\-*]\s*/, '').replace(/^certifications?\s*[:\-–]\s*/i, '').trim());
     }
-    cleanLines.forEach(function (line) {
-      // If a single line contains multiple certs separated by commas outside parens
-      const split = global.RC.utils.splitRespectingParens(line, ',');
-      if (split.length > 1 && split.every(function (p) { return p.length > 8; })) {
-        parseCertificationsFromInline(line).forEach(function (c) { out.push(c); });
-      } else {
-        parseCertificationsFromInline(line).forEach(function (c) { out.push(c); });
+    rawNonEmpty.forEach(function (rawLine) {
+      const isIndentedNote = /^\s{2,}/.test(rawLine) && rawLine.indexOf('|') === -1 && !/^[•●▪▸►\-*]\s+/.test(rawLine.trim());
+      const line = rawLine.replace(/^[•●▪▸►\-*]\s*/, '').replace(/^certifications?\s*[:\-–]\s*/i, '').trim();
+      if (!line) return;
+      if (isIndentedNote && out.length > 0) {
+        const prev = out[out.length - 1];
+        prev.note = prev.note ? (prev.note + ' ' + line) : line;
+        return;
       }
+      parseCertificationsFromInline(line).forEach(function (c) { out.push(c); });
     });
     if (!out.length && joined.trim()) {
       return parseCertificationsFromInline(joined);
@@ -927,6 +927,21 @@
         const split = line.split(/\s*(?:\||–|—|,)\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
         current.company = split[0] || line;
         if (split[1] && !current.location) current.location = split[1];
+      } else if (current.title && current.company && !current.location && current.bullets.length === 0 && line.length <= 50 && !/\.$/.test(line) && line.indexOf('|') === -1) {
+        current.location = line;
+      } else if (current.bullets.length > 0 && line.indexOf('|') !== -1 && line.length <= 100 && !/\.$/.test(line)) {
+        // Explicit "Role | Company | Date" heading after bullets -> start a new experience entry
+        pushCurrent();
+        const split = line.split(/\s*(?:\||–|—)\s*/).map(function (s) { return s.trim(); }).filter(Boolean);
+        current = {
+          id: u.uid('exp'),
+          title: split[0] || line,
+          company: split[1] || '',
+          location: split[2] || '',
+          startDate: '',
+          endDate: '',
+          bullets: []
+        };
       } else if (current.bullets.length > 0 && (/^[a-z]/.test(line) || line.length < 100)) {
         // Append wrapped continuation line to previous bullet
         current.bullets[current.bullets.length - 1] += ' ' + line;
@@ -1148,6 +1163,7 @@
     if (/^(?:page\s*)?\d+\s*(?:of|\/)\s*\d+$/i.test(t)) return true;
     if (/^\d+\s*\|\s*page$/i.test(t)) return true;
     if (/^[-–—]\s*\d{1,2}\s*[-–—]$/.test(t)) return true;
+    if (/^[-–—=_~*•·]{3,}$/.test(t)) return true;
     if (/^(?:continued\s+on\s+next\s+page|curriculum\s+vitae|resume)$/i.test(t)) return true;
     return false;
   }
