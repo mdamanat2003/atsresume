@@ -495,8 +495,21 @@
     (resume.projects || []).forEach(function (pr, pIdx) {
       const label = pr.title || pr.name || ('Project #' + (pIdx + 1));
       if (pr.description && String(pr.description).trim()) {
-        const t = String(pr.description).trim();
-        bulletEntries.push({ text: t, where: 'Project • ' + label + ' (Description)', words: t.split(/\s+/).length });
+        // Split multi-sentence project paragraphs into individual sentences/lines so normal 3-sentence descriptions aren't falsely flagged as 1 giant 50-word bullet!
+        const rawDesc = String(pr.description).trim();
+        const parts = rawDesc
+          .replace(/([.!?])\s+(?=[A-Z])/g, '$1\n')
+          .split(/\n+/)
+          .map(function (s) { return s.replace(/^[-•*]\s*/, '').trim(); })
+          .filter(Boolean);
+        if (parts.length <= 1) {
+          const t = parts[0] || rawDesc;
+          bulletEntries.push({ text: t, where: 'Project • ' + label + ' (Description)', words: t.split(/\s+/).length });
+        } else {
+          parts.forEach(function (t, sIdx) {
+            bulletEntries.push({ text: t, where: 'Project • ' + label + ' (Point #' + (sIdx + 1) + ')', words: t.split(/\s+/).length });
+          });
+        }
       }
       (pr.bullets || []).forEach(function (b, bIdx) {
         const t = String(b || '').trim();
@@ -511,10 +524,11 @@
 
     const allBullets = bulletEntries.map(function (be) { return be.text; });
     const hasMetricRe = function (b) {
-      return /\d+\s*(%|x|\+|k|l|cr|m|hrs?|hours?|days?|weeks?|months?|users?|records?|leads?|clients?|₹|\$)/i.test(b) || /[₹$]\s*\d/.test(b);
+      return /\d+\s*(%|x|\+|k|l|cr|m|ms|sec|secs|mins?|hrs?|hours?|days?|weeks?|months?|years?|apis?|projects?|apps?|pages?|tables?|queries?|users?|students?|customers?|records?|leads?|clients?|teams?|members?|engineers?|repos?|modules?|bugs?|features?|₹|\$)/i.test(b) ||
+             /[₹$]\s*\d/.test(b) ||
+             /\b(?:team|group|batch|class|top)\s+(?:of\s+)?\d+/i.test(b);
     };
     const metricBullets = bulletEntries.filter(function (be) { return hasMetricRe(be.text); });
-    const missingMetricEntries = bulletEntries.filter(function (be) { return !hasMetricRe(be.text); });
     const strongVerbBullets = bulletEntries.filter(function (be) {
       const first = be.text.replace(/^[-•*]\s*/, '').split(/\s+/)[0].replace(/[^a-z]/gi, '').toLowerCase();
       return STRONG_VERBS.has(first);
@@ -548,15 +562,12 @@
     const hasAnyContent = Boolean(hasContact || summaryWords || skills.length || allBullets.length || hasEdu || hasExpOrProj);
 
     const longDetail = longBullets.length
-      ? (longBullets.length + ' bullet(s) exceed 32 words — split into 2 short lines: ' +
+      ? (longBullets.length + ' line(s) are longer than 32 words — split into 2 shorter lines: ' +
          longBullets.slice(0, 3).map(function (be) { return be.where + ' [' + be.words + 'w: "' + shortSnippet(be.text) + '"]'; }).join(' • ') +
          (longBullets.length > 3 ? (' (+' + (longBullets.length - 3) + ' more)') : '') + '. ')
       : '';
-    const metricHint = (metricBullets.length < 2 && missingMetricEntries.length)
-      ? (' Add in: ' + missingMetricEntries.slice(0, 2).map(function (be) { return be.where; }).join('; ') + (missingMetricEntries.length > 2 ? (' (+' + (missingMetricEntries.length - 2) + ' more)') : '') + '.')
-      : '';
     const weakHint = weakEntries.length
-      ? (' Fix in: ' + weakEntries.slice(0, 2).map(function (be) { return be.where + ' ("' + shortSnippet(be.text) + '")'; }).join('; ') + (weakEntries.length > 2 ? (' (+' + (weakEntries.length - 2) + ' more)') : '') + '.')
+      ? (' Improve: ' + weakEntries.slice(0, 2).map(function (be) { return be.where + ' ("' + shortSnippet(be.text) + '")'; }).join('; ') + (weakEntries.length > 2 ? (' (+' + (weakEntries.length - 2) + ' more)') : '') + '.')
       : '';
 
     const items = [
@@ -564,7 +575,7 @@
         title: 'Core Contact Info (Name, Email, Phone)',
         status: hasContact ? 'pass' : 'fail',
         detail: hasContact ? 'All essential recruiter contact fields found.' : 'Fill Full Name, Email & Phone to prevent auto-rejection.',
-        weight: 16
+        weight: 18
       },
       {
         title: 'Professional Links (LinkedIn / GitHub / Portfolio)',
@@ -578,19 +589,27 @@
         detail: !summaryWords
           ? 'Add a 2–3 line professional summary tailored to your target role.'
           : (summaryWords < 20 ? 'Too short (' + summaryWords + ' words). Add key skills & value.' : (summaryWords > 75 ? 'Too long (' + summaryWords + ' words). Trim to 25–65 words for readability.' : 'Great crisp length (' + summaryWords + ' words).')),
-        weight: 12
+        weight: 14
       },
       {
         title: 'Skills Coverage (Recommended: 6–20)',
         status: skills.length >= 6 ? 'pass' : (skills.length > 0 ? 'warn' : 'fail'),
         detail: skills.length + ' skill(s) listed. ' + (skills.length >= 6 ? 'Good ATS keyword coverage.' : 'Add at least 6 relevant technical/domain skills.'),
-        weight: 14
+        weight: 16
       },
       {
-        title: 'Measurable Metrics & Numbers (%, ₹, +, counts)',
-        status: metricBullets.length >= 2 ? 'pass' : (metricBullets.length === 1 ? 'warn' : 'fail'),
-        detail: metricBullets.length + ' / ' + Math.max(1, allBullets.length) + ' bullets include numbers. ' + (metricBullets.length >= 2 ? 'Recruiters love quantified impact!' : ('Use Bullet Enhancer to add metrics like 35%, 500+, ₹2L+.' + metricHint)),
-        weight: 18
+        title: 'Numbers & Measurable Results (Optional Tip)',
+        status: !allBullets.length
+          ? 'fail'
+          : (metricBullets.length >= 2 ? 'pass' : 'warn'),
+        detail: !allBullets.length
+          ? 'Add experience or project lines first. Including real numbers (like "Built 3 APIs" or "20% faster") is optional but boosts callbacks.'
+          : (metricBullets.length >= 2
+            ? ('Great! ' + metricBullets.length + ' highlight(s) show real numbers/impact.')
+            : (metricBullets.length === 1
+              ? 'Nice start — 1 line includes real numbers! Add 1 more real count (e.g. "3 APIs", "10+ tables", "20% faster") for full bonus points.'
+              : 'Optional for freshers — add real counts inside your sentences to stand out, e.g. "Built 3 REST APIs", "Optimized 10+ queries", or "30% faster".')),
+        weight: 10
       },
       {
         title: 'Strong Action Verbs & No Weak Starters',
@@ -598,10 +617,10 @@
           ? 'fail'
           : ((weakCount === 0 && strongVerbBullets.length >= Math.ceil(allBullets.length * 0.5)) ? 'pass' : (weakCount <= 1 ? 'warn' : 'fail')),
         detail: allBullets.length === 0
-          ? 'Add experience or project highlights beginning with strong action verbs.'
+          ? 'Add experience or project highlights beginning with strong action verbs (e.g. Built, Developed, Managed).'
           : (weakCount > 0
-            ? (weakCount + ' bullet(s) start with weak phrasing (e.g. "made", "worked on", "helped").' + weakHint)
-            : (strongVerbBullets.length + ' / ' + allBullets.length + ' bullets begin with strong action verbs.')),
+            ? (weakCount + ' line(s) start with weak phrasing (e.g. "made", "worked on", "helped").' + weakHint)
+            : (strongVerbBullets.length + ' / ' + allBullets.length + ' lines begin with strong action verbs.')),
         weight: 12
       },
       {
@@ -619,7 +638,7 @@
         title: 'Education + Experience / Projects',
         status: (hasEdu && hasExpOrProj) ? 'pass' : ((!hasEdu && !hasExpOrProj) ? 'fail' : 'warn'),
         detail: (hasEdu ? 'Education ✓ ' : 'Missing Education ') + (hasExpOrProj ? '• Roles/Projects ✓' : '• Add Experience or Projects'),
-        weight: 6
+        weight: 8
       },
       {
         title: 'Zero Spelling / Proofread Typos',

@@ -53,7 +53,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
-  <link rel="stylesheet" href="src/styles/styles.css?v=4.39" />
+  <link rel="stylesheet" href="src/styles/styles.css?v=4.46" />
   <!-- Vercel Web Analytics -->
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
@@ -227,12 +227,13 @@
 
       <!-- Live Resume Strength Bar (Free Industry-Level QoL) -->
       <button type="button" id="resume-strength-bar"
-        class="shrink-0 w-full text-left bg-white border-b border-slate-200 px-3.5 py-2 flex items-center gap-3 hover:bg-slate-50 transition"
+        class="shrink-0 w-full text-left bg-white border-b border-slate-200 px-3.5 py-2 flex items-center gap-2.5 hover:bg-slate-50 transition"
         title="Click to open ATS Optimizer &amp; see how to reach 100%">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 shrink-0">ATS Strength</span>
         <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
-          <div id="resume-strength-fill" class="h-full bg-emerald-600 rounded-full transition-all duration-300" style="width:0%"></div>
+          <div id="resume-strength-fill" class="h-full bg-emerald-600 rounded-full transition-all duration-500" style="width:0%"></div>
         </div>
+        <span id="resume-strength-delta" class="hidden text-[10px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0 transition-all duration-300"></span>
         <span id="resume-strength-pct" class="text-[11px] font-extrabold text-slate-800 w-9 text-right shrink-0">--%</span>
       </button>
 
@@ -570,7 +571,7 @@
   <script src="src/js/features/templates.js?v=4.31"></script>
   <script src="src/js/features/pdf-export.js?v=4.36"></script>
   <script src="src/js/features/spellcheck.js?v=4.20"></script>
-  <script src="src/js/features/ats-suite.js?v=4.45"></script>
+  <script src="src/js/features/ats-suite.js?v=4.48"></script>
   <script src="src/js/services/notifications.js?v=4.12"></script>
   <script src="src/js/services/i18n.js?v=4.12"></script>
   <script src="src/js/services/auth.js?v=4.41"></script>
@@ -578,7 +579,7 @@
   <script src="src/js/services/security.js?v=4.42"></script>
   <script src="src/js/services/admin.js?v=4.12"></script>
   <script src="src/js/services/pwa.js?v=4.12" defer></script>
-  <script src="src/js/app.js?v=4.41"></script>
+  <script src="src/js/app.js?v=4.47"></script>
 </body>
 
 </html>

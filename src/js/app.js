@@ -634,7 +634,8 @@
           '<input data-proj="' + i + '" data-field="date" class="rc-input" value="' + u.escapeHtml(pr.date) + '" placeholder="Year / Date" />' +
           '<input data-proj="' + i + '" data-field="link" class="rc-input sm:col-span-2" value="' + u.escapeHtml(pr.link) + '" placeholder="Live or GitHub URL (optional)" />' +
         '</div>' +
-        '<textarea data-proj="' + i + '" data-field="description" spellcheck="true" rows="2" class="rc-textarea" placeholder="Brief outcome-focused description...">' + u.escapeHtml(pr.description) + '</textarea>' +
+        '<label class="rc-label">Project Highlights <span class="text-[10px] font-normal text-emerald-600/80">One point/sentence per line (press Enter)</span></label>' +
+        '<textarea data-proj="' + i + '" data-field="description" spellcheck="true" rows="3" class="rc-textarea" placeholder="Built X using Y serving 500+ users.&#10;Reduced load time by 40% via caching.">' + u.escapeHtml(pr.description) + '</textarea>' +
       '</div>';
     }).join('');
     const projBody = projRows + '<button type="button" id="btn-add-proj" class="mt-2.5 w-full py-2 rounded-lg border border-dashed border-green-300 hover:border-emerald-600 hover:bg-emerald-50 text-xs font-semibold text-emerald-700 transition"><i class="fa-solid fa-plus mr-1.5"></i>Add Project</button>';
@@ -3347,6 +3348,180 @@
     });
   }
 
+  // ---------- Inline ✓ Confirm Tick & Live ATS Delta Indicator ----------
+  let deltaTimer = null;
+  function showStrengthDelta(delta, prevScore, newScore) {
+    const el = document.getElementById('resume-strength-delta');
+    if (!el) return;
+    clearTimeout(deltaTimer);
+    if (delta > 0) {
+      el.textContent = '+' + delta + '% ↑';
+      el.className = 'text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 shrink-0 rc-delta-pop';
+      u.toast('Saved! ATS Strength: ' + prevScore + '% → ' + newScore + '% (+' + delta + '%)', 'success', 2600);
+    } else if (delta < 0) {
+      el.textContent = delta + '% ↓';
+      el.className = 'text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 shrink-0 rc-delta-pop';
+      u.toast('Saved. ATS Strength: ' + prevScore + '% → ' + newScore + '% (' + delta + '%)', 'warning', 2800);
+    } else {
+      el.textContent = 'Saved ✓';
+      el.className = 'text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 shrink-0 rc-delta-pop';
+    }
+    deltaTimer = setTimeout(function () {
+      el.classList.add('hidden');
+    }, 2600);
+  }
+
+  function bindFieldConfirmTick() {
+    const contentPanel = document.getElementById('tab-content-panel');
+    if (!contentPanel) return;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'rc-field-confirm-btn';
+    btn.className = 'rc-field-confirm-btn hidden';
+    btn.title = 'Confirm & update ATS Strength';
+    btn.setAttribute('aria-label', 'Confirm field and update ATS Strength');
+    btn.innerHTML = '<i class="fa-solid fa-check"></i>';
+    document.body.appendChild(btn);
+
+    let activeField = null;
+    let baseScore = 0;
+    let baseValue = '';
+    const scrollHost = contentPanel.parentElement;
+
+    const EXCLUDED_IDS = {
+      'skill-add-input': true,
+      'pricing-token-input': true,
+      'auth-token-input': true
+    };
+
+    function isConfirmableField(el) {
+      if (!el || !contentPanel.contains(el)) return false;
+      const tag = el.tagName;
+      if (tag !== 'INPUT' && tag !== 'TEXTAREA') return false;
+      if (tag === 'INPUT' && ['checkbox', 'radio', 'file', 'hidden', 'button', 'submit'].indexOf(el.type) !== -1) return false;
+      if (el.id && (EXCLUDED_IDS[el.id] || el.id.indexOf('group-skill-input-') === 0)) return false;
+      return true;
+    }
+
+    function positionTick() {
+      if (!activeField || !document.body.contains(activeField) || activeField.value === baseValue) {
+        btn.classList.add('hidden');
+        return;
+      }
+      const rect = activeField.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) {
+        btn.classList.add('hidden');
+        return;
+      }
+      if (scrollHost) {
+        const sr = scrollHost.getBoundingClientRect();
+        if (rect.bottom < sr.top + 8 || rect.top > sr.bottom - 8) {
+          btn.classList.add('hidden');
+          return;
+        }
+      }
+      const isTextarea = activeField.tagName === 'TEXTAREA';
+      const topPos = isTextarea ? (rect.top + 6) : (rect.top + (rect.height - 26) / 2);
+      const leftPos = rect.right - 32;
+      btn.style.top = Math.round(topPos) + 'px';
+      btn.style.left = Math.round(leftPos) + 'px';
+      btn.classList.remove('hidden');
+    }
+
+    function hideTick() {
+      btn.classList.add('hidden');
+      activeField = null;
+    }
+
+    function commitActiveField() {
+      if (!activeField) return;
+      const target = activeField;
+      const prevScore = baseScore;
+      // Trigger input sync just in case
+      saveResume();
+      renderPreview();
+      renderAutofillBanner();
+      updateSpellBadge();
+      updateAtsBadge();
+      updateStrengthBar();
+      const newScore = (ats && typeof ats.computeChecklistAndScore === 'function')
+        ? ats.computeChecklistAndScore(state.resume).score
+        : prevScore;
+      showStrengthDelta(newScore - prevScore, prevScore, newScore);
+
+      // Brief emerald flash on the confirmed field
+      target.classList.add('rc-field-saved-flash');
+      setTimeout(function () { target.classList.remove('rc-field-saved-flash'); }, 900);
+      baseValue = target.value;
+      baseScore = newScore;
+      hideTick();
+      target.blur();
+    }
+
+    contentPanel.addEventListener('focusin', function (e) {
+      if (!isConfirmableField(e.target)) return;
+      if (activeField !== e.target) {
+        activeField = e.target;
+        baseValue = e.target.value;
+        baseScore = (ats && typeof ats.computeChecklistAndScore === 'function' && state.resume)
+          ? ats.computeChecklistAndScore(state.resume).score
+          : 0;
+        btn.classList.add('hidden');
+      }
+    });
+
+    contentPanel.addEventListener('input', function (e) {
+      if (!isConfirmableField(e.target)) return;
+      if (activeField !== e.target) {
+        activeField = e.target;
+        baseValue = '';
+        baseScore = (ats && typeof ats.computeChecklistAndScore === 'function' && state.resume)
+          ? ats.computeChecklistAndScore(state.resume).score
+          : 0;
+      }
+      if (e.target.value !== baseValue) {
+        positionTick();
+      } else {
+        btn.classList.add('hidden');
+      }
+    });
+
+    // Prevent blur before tick click runs!
+    btn.addEventListener('mousedown', function (e) {
+      e.preventDefault();
+    });
+    btn.addEventListener('touchstart', function (e) {
+      e.preventDefault();
+      commitActiveField();
+    }, { passive: false });
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      commitActiveField();
+    });
+
+    // Pressing Enter on single-line inputs commits just like clicking ✓
+    contentPanel.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && activeField && activeField.tagName === 'INPUT' && isConfirmableField(activeField)) {
+        if (!btn.classList.contains('hidden')) {
+          e.preventDefault();
+          commitActiveField();
+        }
+      }
+    });
+
+    if (scrollHost) {
+      scrollHost.addEventListener('scroll', positionTick, { passive: true });
+    }
+    window.addEventListener('resize', positionTick);
+    document.addEventListener('click', function (e) {
+      if (activeField && e.target !== btn && !btn.contains(e.target) && e.target !== activeField) {
+        if (!contentPanel.contains(e.target)) hideTick();
+      }
+    });
+  }
+
   // ---------- Global Events Wiring ----------
   function bindGlobalEvents() {
     // Primary tabs
@@ -3375,6 +3550,9 @@
       }
       setTimeout(updateEditorTabsArrows, 120);
     }
+
+    // Inline ✓ Confirm Tick button for every editable Content field (updates ATS bar + shows +/- delta!)
+    bindFieldConfirmTick();
 
     // Header department select
     const hdrDept = document.getElementById('header-department-select');
